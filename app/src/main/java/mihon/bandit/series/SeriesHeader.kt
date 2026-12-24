@@ -5,7 +5,6 @@ import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,6 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -281,10 +282,9 @@ private fun SeriesCreators(author: String?, artist: String?, onSearch: (String) 
         return
     }
     val context = LocalContext.current
-    FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
-        names.forEachIndexed { index, name ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (index > 0) DotSeparatorText()
+    DotRow(
+        items = names.map<String, @Composable () -> Unit> { name ->
+            {
                 Text(
                     text = name,
                     modifier = Modifier.clickableNoIndication(
@@ -295,8 +295,8 @@ private fun SeriesCreators(author: String?, artist: String?, onSearch: (String) 
                     maxLines = 1,
                 )
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -307,42 +307,91 @@ private fun SeriesStatus(
     onSourceClick: () -> Unit,
 ) {
     val onHiatus = LocalMangaOnHiatus.current
-    FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (onHiatus) {
-                Icon(
-                    imageVector = MaterialSymbols.RoundedFilled.Pause,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(end = 4.dp)
-                        .size(18.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
+    DotRow(
+        items = listOf<@Composable () -> Unit>(
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onHiatus) {
+                        Icon(
+                            imageVector = MaterialSymbols.RoundedFilled.Pause,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .padding(end = 4.dp)
+                                .size(18.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Text(
+                        text = statusLabel(if (onHiatus) MangaStatus.OnHiatus else status),
+                        color = if (onHiatus) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                        maxLines = 1,
+                    )
+                }
+            },
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isStubSource) {
+                        Icon(
+                            imageVector = MaterialSymbols.RoundedFilled.Warning,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .padding(end = 4.dp)
+                                .size(18.dp),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    Text(
+                        text = sourceName,
+                        modifier = Modifier.clickableNoIndication(onClick = onSourceClick),
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1,
+                    )
+                }
+            },
+        ),
+    )
+}
+
+/** [items] in lines that wrap, with a dot between two items on the same line. */
+@Composable
+private fun DotRow(items: List<@Composable () -> Unit>) {
+    Layout(
+        content = {
+            items.forEach { it() }
+            repeat((items.size - 1).coerceAtLeast(0)) { DotSeparatorText() }
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val itemPlaceables = measurables.take(items.size).map { it.measure(loose) }
+        val dotPlaceables = measurables.drop(items.size).map { it.measure(loose) }
+
+        class Placed(val placeable: Placeable, val x: Int, val line: Int)
+        val placed = mutableListOf<Placed>()
+        val lineHeights = mutableListOf<Int>()
+        var x = 0
+        itemPlaceables.forEachIndexed { index, item ->
+            val dot = dotPlaceables.getOrNull(index - 1)
+            val fitsBeside = dot != null && x + dot.width + item.width <= constraints.maxWidth
+            if (dot != null && fitsBeside) {
+                placed += Placed(dot, x, lineHeights.lastIndex)
+                x += dot.width
+                lineHeights[lineHeights.lastIndex] = maxOf(lineHeights.last(), dot.height)
+            } else {
+                lineHeights += 0
+                x = 0
             }
-            Text(
-                text = statusLabel(if (onHiatus) MangaStatus.OnHiatus else status),
-                color = if (onHiatus) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                maxLines = 1,
-            )
-            DotSeparatorText()
+            placed += Placed(item, x, lineHeights.lastIndex)
+            x += item.width
+            lineHeights[lineHeights.lastIndex] = maxOf(lineHeights.last(), item.height)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (isStubSource) {
-                Icon(
-                    imageVector = MaterialSymbols.RoundedFilled.Warning,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(end = 4.dp)
-                        .size(18.dp),
-                    tint = MaterialTheme.colorScheme.error,
-                )
+
+        val lineTops = lineHeights.runningFold(0) { top, height -> top + height }
+        val width = placed.maxOfOrNull { it.x + it.placeable.width } ?: 0
+        layout(width, lineTops.last()) {
+            placed.forEach {
+                val centred = (lineHeights[it.line] - it.placeable.height) / 2
+                it.placeable.placeRelative(it.x, lineTops[it.line] + centred)
             }
-            Text(
-                text = sourceName,
-                modifier = Modifier.clickableNoIndication(onClick = onSourceClick),
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-            )
         }
     }
 }
