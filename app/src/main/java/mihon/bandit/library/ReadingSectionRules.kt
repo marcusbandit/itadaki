@@ -104,7 +104,7 @@ object ReadingSectionRules {
         now: Instant,
         pendingKeys: Set<String> = emptySet(),
     ): Map<String, HiatusRecord> {
-        val reconciled = library
+        val libraryRecords = library
             .mapNotNull { manga ->
                 val key = seriesKey(manga.manga)
                 val record = records[key]
@@ -123,7 +123,7 @@ object ReadingSectionRules {
                 reconciled?.let { key to it }
             }
             .toMap()
-        return records.filterKeys { it in pendingKeys } + reconciled
+        return records.filterKeys { it in pendingKeys } + libraryRecords
     }
 
     /**
