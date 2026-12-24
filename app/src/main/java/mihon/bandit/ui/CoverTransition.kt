@@ -34,6 +34,9 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import mihon.core.navigation.MangaRoute
+import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.MangaCover
+import kotlin.time.Instant
 
 private const val OPEN_FADE_MILLIS = 120
 private const val OPEN_MOVE_MILLIS = 400
@@ -55,8 +58,8 @@ internal class CoverTransitions(private val sharedScope: SharedTransitionScope) 
     /** The entry of the page that grew out of [origin], for [onPop] to know it by. */
     private var pageKey: Any? = null
 
-    fun open(place: String, mangaId: Long, corner: Dp) {
-        origin = Origin(place, mangaId, corner)
+    fun open(place: String, preview: Manga, corner: Dp) {
+        origin = Origin(place, preview, corner)
     }
 
     fun isOrigin(place: String, mangaId: Long): Boolean {
@@ -67,6 +70,9 @@ internal class CoverTransitions(private val sharedScope: SharedTransitionScope) 
 
     /** The corner radius of the cover the page of [mangaId] grew out of. */
     fun originCorner(mangaId: Long): Dp? = origin?.takeIf { it.mangaId == mangaId }?.corner
+
+    /** What the list of the cover the page of [mangaId] grew out of knew about the series. */
+    fun preview(mangaId: Long): Manga? = origin?.preview?.takeIf { it.id == mangaId }
 
     fun onShown(entry: NavEntry<*>) {
         if (isPage(entry)) pageKey = entry.contentKey
@@ -106,7 +112,9 @@ internal class CoverTransitions(private val sharedScope: SharedTransitionScope) 
         }
     }
 
-    private data class Origin(val place: String, val mangaId: Long, val corner: Dp)
+    private data class Origin(val place: String, val preview: Manga, val corner: Dp) {
+        val mangaId: Long get() = preview.id
+    }
 }
 
 private val NoOverlayClip = object : SharedTransitionScope.OverlayClip {
@@ -186,12 +194,29 @@ internal fun coverTargetCorner(mangaId: Long, default: Dp): Dp {
     return LocalCoverTransitions.current?.originCorner(mangaId) ?: default
 }
 
-/** To be called when a tap on the cover, drawn with [corner] radius, opens the page of [mangaId]. */
+/**
+ * To be called when a tap on [cover], drawn with [corner] radius, opens its series' page, which shows the cover and
+ * [title] until the series has loaded.
+ */
 @Composable
-internal fun rememberCoverOpener(mangaId: Long, corner: Dp): () -> Unit {
+internal fun rememberCoverOpener(cover: MangaCover, title: String?, corner: Dp): () -> Unit {
     val transitions = LocalCoverTransitions.current
     val place = LocalCoverPlace.current
-    return remember(transitions, place, mangaId, corner) {
-        { if (place != null) transitions?.open(place, mangaId, corner) }
+    return remember(transitions, place, cover, title, corner) {
+        { if (place != null) transitions?.open(place, cover.preview(title), corner) }
     }
 }
+
+/** What the page of [mangaId] can show before the series has loaded, if it grew out of a cover. */
+@Composable
+internal fun coverPreview(mangaId: Long): Manga? = LocalCoverTransitions.current?.preview(mangaId)
+
+private fun MangaCover.preview(title: String?) = Manga.create().copy(
+    id = mangaId,
+    source = sourceId,
+    // Only whether it's set counts here, as it tells the cover's image apart
+    favoriteAt = if (isMangaFavorite) Instant.DISTANT_PAST else null,
+    thumbnailUrl = url,
+    coverLastModified = lastModified,
+    title = title.orEmpty(),
+)

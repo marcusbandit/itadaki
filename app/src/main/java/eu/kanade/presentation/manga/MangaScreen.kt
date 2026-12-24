@@ -97,6 +97,7 @@ import kotlin.time.Instant
 @Composable
 fun MangaScreen(
     state: MangaViewModel.State.Success,
+    isLoaded: Boolean,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
     isTabletUi: Boolean,
@@ -154,6 +155,7 @@ fun MangaScreen(
     if (!isTabletUi) {
         MangaScreenSmallImpl(
             state = state,
+            isLoaded = isLoaded,
             snackbarHostState = snackbarHostState,
             nextUpdate = nextUpdate,
             chapterSwipeStartAction = chapterSwipeStartAction,
@@ -191,6 +193,7 @@ fun MangaScreen(
     } else {
         MangaScreenLargeImpl(
             state = state,
+            isLoaded = isLoaded,
             snackbarHostState = snackbarHostState,
             chapterSwipeStartAction = chapterSwipeStartAction,
             chapterSwipeEndAction = chapterSwipeEndAction,
@@ -231,6 +234,7 @@ fun MangaScreen(
 @Composable
 private fun MangaScreenSmallImpl(
     state: MangaViewModel.State.Success,
+    isLoaded: Boolean,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
     chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
@@ -407,6 +411,8 @@ private fun MangaScreenSmallImpl(
                             doSearch = onSearch,
                         )
                     }
+                    // Until then the page shows only what was known of the series where it was opened
+                    if (!isLoaded) return@LazyColumn
 
                     item(
                         key = MangaScreenItem.ACTION_ROW,
@@ -479,6 +485,7 @@ private fun MangaScreenSmallImpl(
 @Composable
 fun MangaScreenLargeImpl(
     state: MangaViewModel.State.Success,
+    isLoaded: Boolean,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
     chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
@@ -658,27 +665,30 @@ fun MangaScreenLargeImpl(
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
                         )
-                        SeriesActions(
-                            state = state,
-                            nextUpdate = nextUpdate,
-                            onContinueReading = onContinueReading,
-                            onAddToLibraryClicked = onAddToLibraryClicked,
-                            onEditCategory = onEditCategoryClicked,
-                            onTrackingClicked = onTrackingClicked,
-                            onWebViewClicked = onWebViewClicked,
-                            onWebViewLongClicked = onWebViewLongClicked,
-                            onEditIntervalClicked = onEditIntervalClicked,
-                            modifier = Modifier.onPlaced { actionRowBottom = it.boundsInParent().bottom.toInt() },
-                        )
-                        ExpandableMangaDescription(
-                            defaultExpandState = true,
-                            description = state.manga.description,
-                            tagsProvider = { state.manga.genre },
-                            notes = state.manga.notes,
-                            onTagSearch = onTagSearch,
-                            onCopyTagToClipboard = onCopyTagToClipboard,
-                            onEditNotes = onEditNotesClicked,
-                        )
+                        // Until then the page shows only what was known of the series where it was opened
+                        if (isLoaded) {
+                            SeriesActions(
+                                state = state,
+                                nextUpdate = nextUpdate,
+                                onContinueReading = onContinueReading,
+                                onAddToLibraryClicked = onAddToLibraryClicked,
+                                onEditCategory = onEditCategoryClicked,
+                                onTrackingClicked = onTrackingClicked,
+                                onWebViewClicked = onWebViewClicked,
+                                onWebViewLongClicked = onWebViewLongClicked,
+                                onEditIntervalClicked = onEditIntervalClicked,
+                                modifier = Modifier.onPlaced { actionRowBottom = it.boundsInParent().bottom.toInt() },
+                            )
+                            ExpandableMangaDescription(
+                                defaultExpandState = true,
+                                description = state.manga.description,
+                                tagsProvider = { state.manga.genre },
+                                notes = state.manga.notes,
+                                onTagSearch = onTagSearch,
+                                onCopyTagToClipboard = onCopyTagToClipboard,
+                                onEditNotes = onEditNotesClicked,
+                            )
+                        }
                     }
                 },
                 endContent = {
@@ -694,6 +704,7 @@ fun MangaScreenLargeImpl(
                                 bottom = contentPadding.calculateBottomPadding(),
                             ),
                         ) {
+                            if (!isLoaded) return@LazyColumn
                             item(
                                 key = MangaScreenItem.CHAPTER_HEADER,
                                 contentType = MangaScreenItem.CHAPTER_HEADER,

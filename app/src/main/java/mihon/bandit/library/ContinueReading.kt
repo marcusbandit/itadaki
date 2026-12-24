@@ -104,8 +104,9 @@ internal fun continueReadingCard(wanted: Boolean, enabled: Boolean): (@Composabl
     val navigator = LocalNavigator.current
     val context = LocalContext.current
     return {
-        val mangaId = continueReading.manga.id
-        val openCover = rememberCoverOpener(mangaId, CoverCorner)
+        val manga = continueReading.manga
+        val mangaId = manga.id
+        val openCover = rememberCoverOpener(manga.asMangaCover(), manga.title, CoverCorner)
         ContinueReadingCard(
             continueReading = continueReading,
             enabled = enabled,

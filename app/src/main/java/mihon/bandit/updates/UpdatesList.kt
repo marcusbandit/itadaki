@@ -189,7 +189,7 @@ private fun SeriesUpdateRow(
     modifier: Modifier = Modifier,
 ) {
     val first = row.items.first().update
-    val openCover = rememberCoverOpener(first.mangaId, CoverCorner)
+    val openCover = rememberCoverOpener(first.coverData, first.mangaTitle, CoverCorner)
     val isRead = row.items.all { it.update.read }
     UpdateSurface(isSelected = row.items.all { it.selected }, shape = shape, modifier = modifier) {
         Row(

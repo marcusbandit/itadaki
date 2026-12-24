@@ -49,6 +49,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.bandit.library.ChangeCategoryDialog
+import mihon.bandit.series.seriesPreviewState
 import mihon.core.navigation.BrowseSourceRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.GlobalSearchRoute
@@ -87,12 +88,11 @@ fun MangaScreen(
 
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    if (state is MangaViewModel.State.Loading) {
+    // Rather than a loading screen, what's known of the series shows at once, and the rest fills in
+    val successState = state as? MangaViewModel.State.Success ?: seriesPreviewState(fromSource) ?: run {
         LoadingScreen()
         return
     }
-
-    val successState = state as MangaViewModel.State.Success
     val isHttpSource = remember { successState.source is HttpSource }
 
     LaunchedEffect(successState.manga, viewModel.source) {
@@ -109,6 +109,7 @@ fun MangaScreen(
 
     MangaScreen(
         state = successState,
+        isLoaded = state is MangaViewModel.State.Success,
         snackbarHostState = viewModel.snackbarHostState,
         nextUpdate = successState.manga.expectedNextUpdate,
         isTabletUi = isTabletUi(),

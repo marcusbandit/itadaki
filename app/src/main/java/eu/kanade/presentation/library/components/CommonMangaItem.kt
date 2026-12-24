@@ -88,7 +88,7 @@ fun MangaCompactGridItem(
     coverBadgeStart: @Composable (RowScope.() -> Unit)? = null,
     coverBadgeEnd: @Composable (RowScope.() -> Unit)? = null,
 ) {
-    val openCover = rememberCoverOpener(coverData.mangaId, GridCoverCorner)
+    val openCover = rememberCoverOpener(coverData, title, GridCoverCorner)
     GridItemSelectable(
         isSelected = isSelected,
         onClick = {
@@ -200,7 +200,7 @@ fun MangaComfortableGridItem(
     coverBadgeEnd: (@Composable RowScope.() -> Unit)? = null,
     onClickContinueReading: (() -> Unit)? = null,
 ) {
-    val openCover = rememberCoverOpener(coverData.mangaId, GridCoverCorner)
+    val openCover = rememberCoverOpener(coverData, title, GridCoverCorner)
     GridItemSelectable(
         isSelected = isSelected,
         onClick = {

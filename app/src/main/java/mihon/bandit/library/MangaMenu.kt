@@ -18,16 +18,14 @@ import eu.kanade.presentation.components.AppBar
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import mihon.bandit.downloads.DeleteDownloads
 import mihon.bandit.hidden.hideSelectionAction
 import mihon.bandit.progress.ProvideTrackerProgress
 import mihon.bandit.series.SeriesTheme
-import tachiyomi.domain.manga.interactor.GetLibraryManga
+import mihon.bandit.ui.coverPreview
 import tachiyomi.domain.manga.interactor.GetManga
-import tachiyomi.domain.manga.model.MangaCover
+import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.asMangaCover
 import kotlin.time.Duration.Companion.seconds
 
@@ -37,29 +35,33 @@ val LocalMangaMenuActions = compositionLocalOf { emptyList<AppBar.AppBarAction>(
 /** Whether the manga on the manga screen is in Hiatus, which its status line then shows over the source's status. */
 val LocalMangaOnHiatus = compositionLocalOf { false }
 
+/** What the manga screen can show of its series while it loads. */
+val LocalMangaPreview = compositionLocalOf<Manga?> { null }
+
 /**
  * Gives the manga screen in [content] the fork's entries in its overflow and download menus, and tells it whether the
- * manga is in Hiatus and how far its tracker is. Its colours come from the cover. The overflow entries only show while
- * the manga is in the library.
+ * manga is in Hiatus and how far its tracker is, and what it can show while it loads. Its colours come from the cover.
+ * The overflow entries only show while the manga is in the library.
  */
 @Composable
 fun MangaMenu(mangaId: Long, content: @Composable () -> Unit) {
     val viewModel = metroViewModel<MangaMenuViewModel>()
-    val libraryIds by viewModel.libraryIds.collectAsStateWithLifecycle()
     val hiatusIds by viewModel.hiatusIds.collectAsStateWithLifecycle()
-    val cover by remember(mangaId) { viewModel.cover(mangaId) }.collectAsStateWithLifecycle(initialValue = null)
+    val manga by remember(mangaId) { viewModel.manga(mangaId) }.collectAsStateWithLifecycle(initialValue = null)
+    val preview = manga ?: coverPreview(mangaId)
     val hideAction = hideSelectionAction(setOf(mangaId))
     val hiatusAction = hiatusSelectionAction(setOf(mangaId), hiatusIds) { onHiatus ->
         viewModel.markHiatus(mangaId, onHiatus)
     }
-    val actions = if (mangaId in libraryIds) listOfNotNull(hiatusAction, hideAction) else emptyList()
+    val actions = if (manga?.favorite == true) listOfNotNull(hiatusAction, hideAction) else emptyList()
     CompositionLocalProvider(
         LocalMangaMenuActions provides actions,
         LocalMangaOnHiatus provides (mangaId in hiatusIds),
+        LocalMangaPreview provides preview,
     ) {
         DeleteDownloads(mangaId) {
             ProvideTrackerProgress(mangaId) {
-                SeriesTheme(mangaId, cover, content)
+                SeriesTheme(mangaId, preview?.asMangaCover(), content)
             }
         }
     }
@@ -69,21 +71,14 @@ fun MangaMenu(mangaId: Long, content: @Composable () -> Unit) {
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 class MangaMenuViewModel(
-    getLibraryManga: GetLibraryManga,
     private val getManga: GetManga,
     private val readingSections: ReadingSections,
 ) : ViewModel() {
 
-    val libraryIds: StateFlow<Set</* Manga */ Long>> = getLibraryManga.subscribe()
-        .map { library -> library.mapTo(HashSet()) { it.id } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), emptySet())
-
     val hiatusIds: StateFlow<Set</* Manga */ Long>> = readingSections.subscribeHiatusIds()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), emptySet())
 
-    fun cover(mangaId: Long): Flow<MangaCover> {
-        return getManga.subscribe(mangaId).map { it.asMangaCover() }.distinctUntilChanged()
-    }
+    fun manga(mangaId: Long): Flow<Manga> = getManga.subscribe(mangaId)
 
     fun markHiatus(mangaId: Long, onHiatus: Boolean) {
         readingSections.markHiatus(listOf(mangaId), onHiatus)
