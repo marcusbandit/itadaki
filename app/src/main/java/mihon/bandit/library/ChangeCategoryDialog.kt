@@ -57,7 +57,11 @@ fun ChangeCategoryDialog(
     val viewModel = metroViewModel<StatusChoiceViewModel>()
     val choice = remember(manga, initialSelection) { viewModel.choice(manga, initialSelection.map { it.value }) }
     // Shows up a moment after the dialog, which would otherwise wait for it
-    val currentStatus by produceState<ReadingStatus?>(null, choice) { value = viewModel.status(choice.manga) }
+    var isStatusKnown by remember(choice) { mutableStateOf(false) }
+    val currentStatus by produceState<ReadingStatus?>(null, choice) {
+        value = viewModel.status(choice.manga)
+        isStatusKnown = true
+    }
 
     val (statusCategories, ownCategories) = initialSelection.partition { it.value.id in choice.statusCategoryIds }
     if (choice.isNew && choice.manga.isEmpty() && ownCategories.isEmpty()) {
@@ -77,14 +81,22 @@ fun ChangeCategoryDialog(
         onEditCategories = onEditCategories,
         onConfirm = { include, exclude ->
             val newStatus = status?.takeIf { choice.manga.isNotEmpty() && (choice.isNew || it != currentStatus) }
-            if (newStatus == null) {
-                val keptCategoryIds = statusCategories
-                    .filter { it is CheckboxState.State.Checked }
-                    .map { it.value.id }
-                onConfirm(include + keptCategoryIds, exclude)
-            } else {
-                onConfirm(include, exclude + choice.statusCategoryIds)
-                viewModel.setStatus(choice.manga, newStatus)
+            val isStatusPending = status == null && !isStatusKnown && choice.isNew && choice.manga.isNotEmpty()
+            when {
+                isStatusPending -> {
+                    onConfirm(include, exclude + choice.statusCategoryIds)
+                    viewModel.setOwnStatus(choice.manga)
+                }
+                newStatus == null -> {
+                    val keptCategoryIds = statusCategories
+                        .filter { it is CheckboxState.State.Checked }
+                        .map { it.value.id }
+                    onConfirm(include + keptCategoryIds, exclude)
+                }
+                else -> {
+                    onConfirm(include, exclude + choice.statusCategoryIds)
+                    viewModel.setStatus(choice.manga, newStatus)
+                }
             }
         },
         header = if (choice.manga.isEmpty()) {
@@ -175,6 +187,11 @@ class StatusChoiceViewModel(
 
     fun setStatus(manga: List<Manga>, status: ReadingStatus) {
         appScope.launch { setReadingStatus.await(manga, status) }
+    }
+
+    /** Gives [manga] the status [status] finds for them, for a dialog confirmed before it was known. */
+    fun setOwnStatus(manga: List<Manga>) {
+        appScope.launch { status(manga)?.let { setReadingStatus.await(manga, it) } }
     }
 
     private suspend fun asLibraryManga(manga: List<Manga>): List<LibraryManga> {
