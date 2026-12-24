@@ -39,6 +39,7 @@ import mihon.bandit.library.ReadingSection
 import mihon.bandit.library.UpdateLibraryButton
 import mihon.bandit.library.continueReadingCard
 import mihon.bandit.library.hiatusSelectionAction
+import mihon.bandit.library.isContinueReadingLoading
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
@@ -72,6 +73,7 @@ fun LibraryTab() {
     val hiatusIds by viewModel.hiatusIds.collectAsStateWithLifecycle()
 
     val continueCard = continueReadingCard(wanted = state.searchQuery == null, enabled = !state.selectionMode)
+    val isLoading = state.isLoading || isContinueReadingLoading()
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -149,7 +151,7 @@ fun LibraryTab() {
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { contentPadding ->
         when {
-            state.isLoading -> {
+            isLoading -> {
                 LoadingScreen(Modifier.padding(contentPadding))
             }
             state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
@@ -259,13 +261,13 @@ fun LibraryTab() {
         )
     }
 
-    LaunchedEffect(state.isLoading) {
-        if (!state.isLoading) {
+    LaunchedEffect(isLoading) {
+        if (!isLoading) {
             (context as? MainActivity)?.ready = true
         }
     }
     // Lets startup be measured up to the library, not just its loading screen
-    ReportDrawnWhen { !state.isLoading }
+    ReportDrawnWhen { !isLoading }
 
     ResultEffect<LibrarySearchEvent> {
         viewModel.search(it.query)

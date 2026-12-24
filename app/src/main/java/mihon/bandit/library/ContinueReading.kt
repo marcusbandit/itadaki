@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import mihon.bandit.series.CoverTheme
 import mihon.bandit.series.chapterNumberLabel
+import mihon.bandit.series.rememberCoverColorsKnown
 import mihon.bandit.ui.coverOrigin
 import mihon.bandit.ui.rememberCoverOpener
 import mihon.core.navigation.LocalNavigator
@@ -72,6 +73,19 @@ private val CoverCorner = 16.dp
 @Immutable
 data class ContinueReading(val manga: Manga, val chapter: Chapter, val readCount: Int, val chapterCount: Int)
 
+/**
+ * Whether it's still unknown if there is a card, or what colours it has, which the library waits for rather than
+ * moving its covers or changing the card's colours once it's on screen.
+ */
+@Composable
+internal fun isContinueReadingLoading(): Boolean {
+    val viewModel = metroViewModel<ContinueReadingViewModel>()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val manga = state.continueReading?.manga
+    val areColorsKnown = rememberCoverColorsKnown(manga?.id ?: -1L, manga?.asMangaCover())
+    return state.isLoading || !areColorsKnown
+}
+
 /** The chapter to go on with after [lastChapterId]: that one until it's finished, then the first unread one after it. */
 internal fun List<Chapter>.nextAfter(lastChapterId: Long): Chapter? {
     return dropWhile { it.id != lastChapterId }.firstOrNull { !it.read }
@@ -85,7 +99,8 @@ internal fun continueReadingCard(wanted: Boolean, enabled: Boolean): (@Composabl
     val viewModel = metroViewModel<ContinueReadingViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val windowSize = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
-    val continueReading = state?.takeIf { wanted && windowSize.height >= MinWindowHeight } ?: return null
+    val continueReading = state.continueReading?.takeIf { wanted && windowSize.height >= MinWindowHeight }
+        ?: return null
     val navigator = LocalNavigator.current
     val context = LocalContext.current
     return {
@@ -199,7 +214,7 @@ class ContinueReadingViewModel(
     getMangaWithChapters: GetMangaWithChapters,
 ) : ViewModel() {
 
-    val state: StateFlow<ContinueReading?> = getHistory.subscribe(query = "")
+    val state: StateFlow<ContinueReadingState> = getHistory.subscribe(query = "")
         .map { history -> history.firstOrNull()?.let { it.mangaId to it.chapterId } }
         .distinctUntilChanged()
         .flatMapLatest { last ->
@@ -215,6 +230,14 @@ class ContinueReadingViewModel(
                 )
             }
         }
+        .map { ContinueReadingState(isLoading = false, continueReading = it) }
         .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), null)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds),
+            ContinueReadingState(isLoading = true, continueReading = null),
+        )
 }
+
+@Immutable
+data class ContinueReadingState(val isLoading: Boolean, val continueReading: ContinueReading?)

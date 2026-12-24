@@ -25,11 +25,14 @@ import com.materialkolor.toColorScheme
 import eu.kanade.presentation.theme.colorscheme.BaseColorScheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import mihon.app.di.appGraph
 import mihon.bandit.ui.LocalAppBarButtonColor
 import tachiyomi.domain.manga.model.MangaCover
+import kotlin.time.Duration.Companion.seconds
 
 private const val SEED_IMAGE_SIZE = 128
+private val SeedWait = 1.seconds
 
 /** The colour each cover was last seen to have, so a page opened again has its colours from the first frame. */
 private val seeds = LruCache</* Manga */ Long, CoverSeed>(200)
@@ -72,6 +75,24 @@ internal fun CoverTheme(mangaId: Long, cover: MangaCover?, content: @Composable 
     }
     // Wraps the content even without a colour, or it would start over once there is one
     MaterialExpressiveTheme(colorScheme = coverColorScheme ?: MaterialTheme.colorScheme, content = content)
+}
+
+/**
+ * Whether the colours of [cover] are known, so what shows them can wait rather than change colour once it's on
+ * screen. A cover that takes too long to load doesn't hold anything up.
+ */
+@Composable
+internal fun rememberCoverColorsKnown(mangaId: Long, cover: MangaCover?): Boolean {
+    val context = LocalContext.current
+    val isKnown = cover == null || seeds[mangaId]?.cover == cover
+    return produceState(initialValue = isKnown, mangaId, cover) {
+        if (cover == null || seeds[mangaId]?.cover == cover) {
+            value = true
+            return@produceState
+        }
+        withTimeoutOrNull(SeedWait) { context.loadSeed(cover) }?.let { seeds.put(mangaId, CoverSeed(cover, it)) }
+        value = true
+    }.value
 }
 
 /** The colours of a series' page, with its app bar's buttons standing on the cover. */
