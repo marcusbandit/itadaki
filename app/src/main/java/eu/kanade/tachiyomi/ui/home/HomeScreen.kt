@@ -5,7 +5,6 @@ import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -252,7 +251,7 @@ fun HomeScreen() {
 }
 
 @Composable
-private fun RowScope.FloatingTabBarItem(tab: TopLevelRoute, tabNavigator: Navigator) {
+private fun FloatingTabBarItem(tab: TopLevelRoute, tabNavigator: Navigator) {
     val selected = tabNavigator.current == tab
     val options = tab.options(selected)
 
