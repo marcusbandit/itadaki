@@ -60,7 +60,6 @@ class LibraryExport(
      * without the gzip trailer, so it reads as cut off rather than as a smaller backup.
      */
     suspend fun writeBackup(sink: Sink) {
-        hiatusStore.moveLegacyRecords()
         val out = sink.gzip().buffer()
         try {
             backupCreatorFactory.create(isAutoBackup = false).write(out, OPTIONS)

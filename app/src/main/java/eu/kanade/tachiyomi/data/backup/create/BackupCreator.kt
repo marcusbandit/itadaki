@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
+import mihon.bandit.library.HiatusStore
 import okio.BufferedSink
 import okio.buffer
 import okio.gzip
@@ -56,6 +57,7 @@ class BackupCreator(
     private val extensionStoresBackupCreator: ExtensionStoresBackupCreator,
     private val sourcesBackupCreator: SourcesBackupCreator,
     private val backupFileValidator: BackupFileValidator,
+    private val hiatusStore: HiatusStore,
 ) {
     @AssistedFactory
     fun interface Factory {
@@ -124,6 +126,8 @@ class BackupCreator(
      * [Backup] without entries.
      */
     suspend fun create(options: BackupOptions, onEntry: suspend (BackupManga) -> Unit): Backup {
+        // Records kept as app state before they went into backups would be missing from this one otherwise
+        hiatusStore.moveLegacyRecords()
         val nonFavoriteManga = if (options.readEntries) mangaRepository.getReadMangaNotInLibrary() else emptyList()
         val sourceIds = mutableSetOf<Long>()
         backupMangas(getFavorites.await() + nonFavoriteManga, options).collect { manga ->

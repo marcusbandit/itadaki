@@ -17,6 +17,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -74,6 +75,11 @@ class LibraryExportTest {
 
     private var library = listOf(series)
 
+    private val hiatusStore = mockk<HiatusStore> {
+        coEvery { get() } returns mapOf("10 /series/1" to MARKED)
+        coEvery { moveLegacyRecords() } just runs
+    }
+
     private val categoriesBackupCreator = mockk<CategoriesBackupCreator>()
     private val mangaBackupCreator = mockk<MangaBackupCreator>()
     private val extensionStoresBackupCreator = mockk<ExtensionStoresBackupCreator>()
@@ -99,14 +105,12 @@ class LibraryExportTest {
         extensionStoresBackupCreator = extensionStoresBackupCreator,
         sourcesBackupCreator = sourcesBackupCreator,
         backupFileValidator = mockk(),
+        hiatusStore = hiatusStore,
     )
 
     private val export = LibraryExport(
         backupCreatorFactory = { backupCreator },
-        hiatusStore = mockk {
-            coEvery { get() } returns mapOf("10 /series/1" to MARKED)
-            coEvery { moveLegacyRecords() } just runs
-        },
+        hiatusStore = hiatusStore,
         hiddenManga = mockk {
             every { isHidden(10, "/series/1") } returns true
         },
@@ -127,6 +131,16 @@ class LibraryExportTest {
         metadata.backupPreferences.map { it.key }.toSet() shouldBe SHARED_SETTINGS
         metadata.backupSourcePreferences.shouldBeEmpty()
         coVerify(exactly = 0) { val _ = sourceManager.getAll() }
+    }
+
+    @Test
+    fun `a backup moves the hiatus records kept by id before reading the settings`() = runTest {
+        backupCreator.write(Buffer(), LibraryExport.OPTIONS)
+
+        coVerifyOrder {
+            hiatusStore.moveLegacyRecords()
+            val _ = preferenceStore.getAll()
+        }
     }
 
     @Test
