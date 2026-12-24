@@ -24,6 +24,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import mihon.bandit.hidden.HiddenManga
@@ -103,19 +104,34 @@ class LibraryExport(
             put("hiatus", hiatus ?: JsonNull)
             put("statusPick", pick ?: JsonNull)
         }
-        val fields = json.encodeToJsonElement(BackupManga.serializer(), manga).jsonObject
-        return JsonObject(fields + ("itadaki" to itadaki))
+        val fields = json.encodeToJsonElement(BackupManga.serializer(), manga).jsonObject.withStringIds("source")
+        val tracking = fields.getValue("tracking").withStringIds("libraryId", "mediaId")
+        return JsonObject(fields + ("tracking" to tracking) + ("itadaki" to itadaki))
     }
 
     private fun rest(metadata: Backup) = buildJsonObject {
-        put("categories", encode(BackupCategory.serializer(), metadata.backupCategories))
-        put("sources", encode(BackupSource.serializer(), metadata.backupSources))
+        put("categories", encode(BackupCategory.serializer(), metadata.backupCategories).withStringIds("id"))
+        put("sources", encode(BackupSource.serializer(), metadata.backupSources).withStringIds("sourceId"))
         put("settings", JsonObject(metadata.backupPreferences.associate { it.key to it.value.toJson() }))
         put("extensionStores", encode(BackupExtensionStore.serializer(), metadata.backupExtensionStores))
     }
 
     private fun <T> encode(serializer: KSerializer<T>, items: List<T>): JsonElement {
         return json.encodeToJsonElement(ListSerializer(serializer), items)
+    }
+
+    /** This object with its [names] written as strings, as many JSON readers round 64-bit numbers. */
+    private fun JsonObject.withStringIds(vararg names: String): JsonObject {
+        return JsonObject(
+            mapValues { (name, value) ->
+                if (name in names && value is JsonPrimitive && !value.isString) JsonPrimitive(value.content) else value
+            },
+        )
+    }
+
+    /** This list of objects with their [names] written as strings. */
+    private fun JsonElement.withStringIds(vararg names: String): JsonArray {
+        return JsonArray(jsonArray.map { it.jsonObject.withStringIds(*names) })
     }
 
     private fun PreferenceValue.toJson(): JsonElement = when (this) {

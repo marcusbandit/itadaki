@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupChapter
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
+import eu.kanade.tachiyomi.data.backup.models.BackupTracking
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -71,6 +73,7 @@ class LibraryExportTest {
         title = "Example Series",
         favorite = true,
         chapters = listOf(BackupChapter(url = "/series/1/1", name = "Chapter 1", read = true)),
+        tracking = listOf(BackupTracking(syncId = 2, libraryId = LARGE_ID, mediaId = LARGE_ID)),
     )
 
     private var library = listOf(series)
@@ -172,6 +175,12 @@ class LibraryExportTest {
             "Weekly"
         root.getValue("settings").jsonObject.keys shouldBe SHARED_SETTINGS
         text shouldNotContain "must-stay"
+        entry.getValue("source") shouldBe JsonPrimitive("10")
+        val tracking = entry.getValue("tracking").jsonArray.single().jsonObject
+        tracking.getValue("libraryId") shouldBe JsonPrimitive(LARGE_ID.toString())
+        tracking.getValue("mediaId") shouldBe JsonPrimitive(LARGE_ID.toString())
+        root.getValue("sources").jsonArray.single().jsonObject.getValue("sourceId") shouldBe JsonPrimitive("10")
+        root.getValue("categories").jsonArray.single().jsonObject.getValue("id") shouldBe JsonPrimitive("0")
         text shouldNotContain "__PRIVATE_"
         coVerify(exactly = 0) { val _ = sourceManager.getAll() }
     }
@@ -193,6 +202,7 @@ class LibraryExportTest {
     }
 
     private companion object {
+        const val LARGE_ID = 2_499_283_573_021_220_255
         val SHARED_SETTINGS = setOf("use_biometric_lock", "pref_library_columns_portrait_key", "bandit_hidden_manga")
         val MARKED = HiatusRecord(1_800_000_000_000, fromReading = true, manual = true)
     }
