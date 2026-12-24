@@ -1,7 +1,7 @@
 package tachiyomi.domain.history.interactor
 
 import dev.zacsweers.metro.Inject
-import mihon.bandit.chapter.oneVersionEach
+import mihon.bandit.chapter.pickedChapters
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.service.getChapterSort
@@ -21,13 +21,20 @@ class GetNextChapters(
         return await(history.mangaId, history.chapterId, onlyUnread)
     }
 
-    /** One version of each chapter, preferring the ones [isDownloaded] says are there already. */
-    suspend fun await(
+    /**
+     * The chapters still to download, one version each: unread, and with no version [downloaded][isDownloaded] or
+     * [queued][isQueued].
+     */
+    suspend fun awaitToDownload(
         mangaId: Long,
-        onlyUnread: Boolean = true,
-        isDownloaded: (Chapter) -> Boolean = { false },
+        isDownloaded: (Chapter) -> Boolean,
+        isQueued: (Chapter) -> Boolean,
     ): List<Chapter> {
-        return getChaptersInReadingOrder(mangaId).oneVersionEach(onlyUnread = onlyUnread, isDownloaded = isDownloaded)
+        return getChaptersInReadingOrder(mangaId)
+            .pickedChapters(isDownloaded = isDownloaded, isQueued = isQueued) {
+                !it.read && !it.downloaded && !it.queued
+            }
+            .map { it.lead }
     }
 
     suspend fun await(
@@ -36,23 +43,22 @@ class GetNextChapters(
         onlyUnread: Boolean = true,
     ): List<Chapter> {
         val inReadingOrder = getChaptersInReadingOrder(mangaId)
-        val fromVersion = inReadingOrder.find { it.id == fromChapterId }
-        val chapters = inReadingOrder.oneVersionEach(current = fromVersion, onlyUnread = onlyUnread)
-        val currChapterIndex = chapters.indexOfFirst { it.id == fromChapterId }
+        val chapters = inReadingOrder.pickedChapters(current = inReadingOrder.find { it.id == fromChapterId })
+        val currChapterIndex = chapters.indexOfFirst { chapter -> chapter.versions.any { it.id == fromChapterId } }
         val nextChapters = chapters.subList(max(0, currChapterIndex), chapters.size)
 
         if (onlyUnread) {
-            return nextChapters
+            return nextChapters.filterNot { it.state.read }.map { it.lead }
         }
 
         // The "next chapter" is either:
         // - The current chapter if it isn't completely read
         // - The chapters after the current chapter if the current one is completely read
         val fromChapter = chapters.getOrNull(currChapterIndex)
-        return if (fromChapter != null && !fromChapter.read) {
-            nextChapters
+        return if (fromChapter != null && !fromChapter.state.read) {
+            nextChapters.map { it.lead }
         } else {
-            nextChapters.drop(1)
+            nextChapters.drop(1).map { it.lead }
         }
     }
 

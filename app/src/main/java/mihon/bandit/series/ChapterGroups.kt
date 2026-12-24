@@ -2,34 +2,30 @@ package mihon.bandit.series
 
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.manga.ChapterList
-import mihon.bandit.chapter.ScanlatorPreference
+import mihon.bandit.chapter.ChapterState
+import mihon.bandit.chapter.VersionPicker
 import mihon.bandit.chapter.asVersion
-import mihon.bandit.chapter.groupVersions
-import mihon.bandit.chapter.leadVersion
-import mihon.bandit.chapter.versionKey
 import tachiyomi.domain.chapter.model.Chapter
 
 /**
- * Every version of a series' chapters as one item per chapter, led by the version to show and holding the others, in
- * the order of the list. A version that [matches] leads before any other.
+ * Every version of a series' chapters as one item per chapter, in the order of the list, led by the version to show and
+ * holding the others. Only the chapters whose state [keep] holds for stay.
  */
 internal fun List<ChapterList.Item>.groupedByChapter(
-    matches: (ChapterList.Item) -> Boolean = { true },
+    keep: (ChapterState) -> Boolean = { true },
 ): List<ChapterList.Item> {
-    val chapters = groupVersions { it.chapter.versionKey }
-    if (chapters.size == size) return this
-    val preference = ScanlatorPreference(chapters.map { versions -> versions.map { it.chapter.asVersion() } })
-    return chapters.map { versions ->
-        if (versions.size == 1) return@map versions.single()
-        val lead = versions.leadVersion(
-            version = { it.chapter.asVersion() },
-            preference = preference,
-            isDownloaded = { it.isDownloaded },
-            matches = matches,
-        )
-        lead.copy(otherVersions = versions.filter { it !== lead }.sortedBy { it.chapter.sourceOrder })
+    return itemPicker.chapters(this, keep = keep).map { chapter ->
+        val others = chapter.versions.filter { it !== chapter.lead }
+        if (others.isEmpty()) return@map chapter.lead
+        chapter.lead.copy(otherVersions = others.sortedBy { it.chapter.sourceOrder })
     }
 }
+
+private val itemPicker = VersionPicker<ChapterList.Item>(
+    version = { it.chapter.asVersion() },
+    isDownloaded = { it.isDownloaded },
+    isQueued = { it.downloadState == Download.State.QUEUE || it.downloadState == Download.State.DOWNLOADING },
+)
 
 /** The first unread chapter in reading order, which runs from the end of the list when it's [descending]. */
 internal fun List<ChapterList.Item>.nextUnread(descending: Boolean): ChapterList.Item? {

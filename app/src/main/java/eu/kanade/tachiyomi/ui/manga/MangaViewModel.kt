@@ -28,7 +28,6 @@ import eu.kanade.domain.manga.interactor.GetExcludedScanlators
 import eu.kanade.domain.manga.interactor.SetExcludedScanlators
 import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.domain.manga.model.chaptersFiltered
-import eu.kanade.domain.manga.model.downloadedFilter
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.domain.track.interactor.RefreshTracks
@@ -73,6 +72,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.bandit.chapter.chapterFilter
 import mihon.bandit.progress.TrackerProgress
 import mihon.bandit.series.groupedByChapter
 import mihon.bandit.series.isNoneQueuedOrDownloaded
@@ -106,7 +106,6 @@ import tachiyomi.domain.manga.interactor.GetMangaWithChapters
 import tachiyomi.domain.manga.interactor.SetMangaChapterFlags
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaWithChapterCount
-import tachiyomi.domain.manga.model.applyFilter
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.i18n.MR
@@ -1154,7 +1153,7 @@ class MangaViewModel(
             val downloadedOnly: Boolean = false,
         ) : State {
             val processedChapters by lazy {
-                chapters.applyFilters(manga).toList()
+                chapters.applyFilters(manga)
             }
 
             /** One item per chapter, whatever the filters say. */
@@ -1235,22 +1234,12 @@ class MangaViewModel(
              * Applies the view filters to the list of chapters obtained from the database.
              * @return an observable of the list of chapters filtered and sorted.
              */
-            private fun List<ChapterList.Item>.applyFilters(manga: Manga): Sequence<ChapterList.Item> {
-                val isLocalManga = manga.isLocal()
-                val unreadFilter = manga.unreadFilter
-                val downloadedFilter = manga.downloadedFilter(downloadedOnly)
-                val bookmarkedFilter = manga.bookmarkedFilter
-                val chapterSort = getChapterSort(manga)
-                fun ChapterList.Item.matches(): Boolean {
-                    return applyFilter(unreadFilter) { !read } &&
-                        applyFilter(bookmarkedFilter) { bookmark } &&
-                        applyFilter(downloadedFilter) { isAnyDownloaded || isLocalManga }
-                }
-                // Sorted before grouping, so a chapter stands where its first version would, whichever one leads
-                return sortedWith { (chapter1), (chapter2) -> chapterSort(chapter1, chapter2) }
-                    .groupedByChapter(matches = { version -> version.matches() })
-                    .asSequence()
-                    .filter { it.matches() }
+            private fun List<ChapterList.Item>.applyFilters(manga: Manga): List<ChapterList.Item> {
+                val chapterSort = getChapterSort(manga, sortDescending = false)
+                // Grouped in reading order, so a chapter stands where its first version comes in reading
+                val inReadingOrder = sortedWith { (chapter1), (chapter2) -> chapterSort(chapter1, chapter2) }
+                    .groupedByChapter(keep = manga.chapterFilter(downloadedOnly))
+                return if (manga.sortDescending()) inReadingOrder.asReversed() else inReadingOrder
             }
         }
     }

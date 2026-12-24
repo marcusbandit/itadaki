@@ -25,7 +25,6 @@ import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.track.interactor.TrackChapter
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.tachiyomi.data.cache.CoverCache
-import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.data.download.model.Download
@@ -45,7 +44,6 @@ import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
-import eu.kanade.tachiyomi.util.chapter.filterDownloaded
 import eu.kanade.tachiyomi.util.chapter.removeDuplicates
 import eu.kanade.tachiyomi.util.editCover
 import eu.kanade.tachiyomi.util.lang.byteSize
@@ -74,9 +72,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
-import mihon.bandit.chapter.groupVersions
-import mihon.bandit.chapter.isAnyRead
-import mihon.bandit.chapter.oneVersionEach
+import mihon.bandit.chapter.chapterFilter
+import mihon.bandit.chapter.pickedChapters
 import mihon.bandit.hidden.HiddenManga
 import mihon.core.metro.AppCoroutineScope
 import mihon.data.cache.ChapterCache
@@ -131,7 +128,6 @@ class ReaderViewModel(
     private val updateManga: UpdateManga,
     private val coverCache: CoverCache,
     private val chapterCache: ChapterCache,
-    private val downloadCache: DownloadCache,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -239,64 +235,22 @@ class ReaderViewModel(
 
         val selectedChapter = chapters.find { it.id == chapterId }
             ?: error("Requested chapter of id $chapterId not found in chapter list")
-        // A chapter is read when one of its versions is
-        val readIds = chapters.groupVersions().filter { it.isAnyRead }.flatten().mapTo(HashSet()) { it.id }
 
-        val chaptersForReader = when {
-            (readerPreferences.skipRead.get() || readerPreferences.skipFiltered.get()) -> {
-                val filteredChapters = chapters.filterNot {
-                    when {
-                        readerPreferences.skipRead.get() && it.id in readIds -> true
-                        readerPreferences.skipFiltered.get() -> {
-                            (manga.unreadFilterRaw == Manga.CHAPTER_SHOW_READ && it.id !in readIds) ||
-                                (manga.unreadFilterRaw == Manga.CHAPTER_SHOW_UNREAD && it.id in readIds) ||
-                                (
-                                    manga.downloadedFilterRaw == Manga.CHAPTER_SHOW_DOWNLOADED &&
-                                        !downloadManager.isChapterDownloaded(
-                                            it.name,
-                                            it.scanlator,
-                                            it.url,
-                                            manga.title,
-                                            manga.source,
-                                        )
-                                    ) ||
-                                (
-                                    manga.downloadedFilterRaw == Manga.CHAPTER_SHOW_NOT_DOWNLOADED &&
-                                        downloadManager.isChapterDownloaded(
-                                            it.name,
-                                            it.scanlator,
-                                            it.url,
-                                            manga.title,
-                                            manga.source,
-                                        )
-                                    ) ||
-                                (manga.bookmarkedFilterRaw == Manga.CHAPTER_SHOW_BOOKMARKED && !it.bookmark) ||
-                                (manga.bookmarkedFilterRaw == Manga.CHAPTER_SHOW_NOT_BOOKMARKED && it.bookmark)
-                        }
-                        else -> false
-                    }
-                }
+        val skipRead = readerPreferences.skipRead.get()
+        val skipFiltered = readerPreferences.skipFiltered.get()
+        val downloadedOnly = basePreferences.downloadedOnly.get()
+        val passesFilters = manga.chapterFilter(downloadedOnly)
+        val isLocalManga = manga.isLocal()
 
-                if (filteredChapters.any { it.id == chapterId }) {
-                    filteredChapters
-                } else {
-                    filteredChapters + listOf(selectedChapter)
-                }
-            }
-            else -> chapters
-        }
-
-        return chaptersForReader
+        // Next and previous go to the next chapter, not to another version of this one
+        return chapters
             .sortedWith(getChapterSort(manga, sortDescending = false))
-            .run {
-                if (basePreferences.downloadedOnly.get()) {
-                    filterDownloaded(manga, downloadCache)
-                } else {
-                    this
-                }
+            .pickedChapters(current = selectedChapter, isDownloaded = { isDownloaded(manga, it) }) { state ->
+                (!skipRead || !state.read) &&
+                    (!skipFiltered || passesFilters(state)) &&
+                    (!downloadedOnly || state.downloaded || isLocalManga)
             }
-            // Next and previous go to the next chapter, not to another version of this one
-            .oneVersionEach(current = selectedChapter, isDownloaded = { isDownloaded(manga, it) })
+            .map { it.lead }
             .run {
                 if (readerPreferences.skipDupe.get()) {
                     removeDuplicates(selectedChapter)

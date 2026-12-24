@@ -55,9 +55,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import mihon.bandit.chapter.groupVersions
-import mihon.bandit.chapter.isAnyRead
-import mihon.bandit.chapter.oneVersionEach
+import mihon.bandit.chapter.pickedChapters
 import mihon.bandit.series.CoverTheme
 import mihon.bandit.series.chapterNumberLabel
 import mihon.bandit.series.knowCoverColor
@@ -99,10 +97,10 @@ internal fun isContinueReadingLoading(): Boolean {
  */
 internal fun List<Chapter>.nextAfter(lastChapterId: Long): Chapter? {
     val last = find { it.id == lastChapterId } ?: return null
-    val readIds = groupVersions().filter { it.isAnyRead }.flatten().mapTo(HashSet()) { it.id }
-    return oneVersionEach(current = last)
-        .dropWhile { it.id != lastChapterId }
-        .firstOrNull { it.id !in readIds }
+    return pickedChapters(current = last)
+        .dropWhile { chapter -> last !in chapter.versions }
+        .firstOrNull { !it.state.read }
+        ?.lead
 }
 
 /**
@@ -292,12 +290,12 @@ class ContinueReadingViewModel(
             getMangaWithChapters.subscribe(mangaId, applyScanlatorFilter = true).map { (manga, chapters) ->
                 val inReadingOrder = chapters.sortedWith(getChapterSort(manga, sortDescending = false))
                 val next = inReadingOrder.nextAfter(lastChapterId) ?: return@map null
-                val chapterVersions = chapters.groupVersions()
+                val picked = chapters.pickedChapters()
                 ContinueReading(
                     manga = manga,
                     chapter = next,
-                    readCount = chapterVersions.count { it.isAnyRead },
-                    chapterCount = chapterVersions.size,
+                    readCount = picked.count { it.state.read },
+                    chapterCount = picked.size,
                 )
             }
         }

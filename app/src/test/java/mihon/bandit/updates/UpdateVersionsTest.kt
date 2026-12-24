@@ -87,6 +87,7 @@ class UpdateVersionsTest {
                 id = id,
             ),
             read = read,
+            bookmark = false,
             lastPageRead = 0,
         )
 

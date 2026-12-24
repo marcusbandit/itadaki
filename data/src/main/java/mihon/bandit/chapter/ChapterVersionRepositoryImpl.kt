@@ -43,6 +43,7 @@ class ChapterVersionRepositoryImpl(
         remoteScanlators: List<String>,
         remoteOrder: Long,
         userRead: Boolean,
+        userBookmark: Boolean,
         userLastPageRead: Int,
     ): ChapterVersion = ChapterVersion(
         mangaId = mangaId,
@@ -55,6 +56,7 @@ class ChapterVersionRepositoryImpl(
             id = id,
         ),
         read = userRead,
+        bookmark = userBookmark,
         lastPageRead = userLastPageRead.toLong(),
     )
 }

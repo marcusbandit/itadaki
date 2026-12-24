@@ -13,7 +13,6 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.core.preference.asState
-import eu.kanade.core.util.fastFilterNot
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.chapter.interactor.SetReadStatus
 import eu.kanade.domain.manga.interactor.UpdateManga
@@ -24,7 +23,6 @@ import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.online.HttpSource
-import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +42,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
-import mihon.bandit.chapter.oneVersionEach
+import mihon.bandit.chapter.chapterFilter
+import mihon.bandit.chapter.pickedChapters
 import mihon.bandit.library.ReadingSections
 import mihon.core.common.utils.mutate
 import mihon.core.metro.AppCoroutineScope
@@ -58,9 +57,9 @@ import tachiyomi.core.common.util.lang.pausedWhileUnsubscribed
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.SetMangaCategories
 import tachiyomi.domain.category.model.Category
-import tachiyomi.domain.chapter.interactor.GetBookmarkedChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.chapter.service.getChapterSort
 import tachiyomi.domain.history.interactor.GetNextChapters
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryManga
@@ -90,7 +89,6 @@ class LibraryViewModel(
     private val getTracksPerManga: GetTracksPerManga,
     private val getNextChapters: GetNextChapters,
     private val getChaptersByMangaId: GetChaptersByMangaId,
-    private val getBookmarkedChaptersByMangaId: GetBookmarkedChaptersByMangaId,
     private val setReadStatus: SetReadStatus,
     private val updateManga: UpdateManga,
     private val setMangaCategories: SetMangaCategories,
@@ -508,12 +506,13 @@ class LibraryViewModel(
 
     suspend fun getNextUnreadChapter(manga: Manga): Chapter? {
         val chapters = getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true)
+        val passesFilters = manga.chapterFilter(preferences.downloadedOnly.get())
         return withContext(Dispatchers.Default) {
             chapters
-                .oneVersionEach(onlyUnread = true) {
-                    downloadManager.isChapterDownloaded(it.name, it.scanlator, it.url, manga.title, manga.source)
-                }
-                .getNextUnread(manga, preferences.downloadedOnly.get(), downloadManager)
+                .sortedWith(getChapterSort(manga, sortDescending = false))
+                .pickedChapters(isDownloaded = isDownloaded(manga)) { !it.read && passesFilters(it) }
+                .firstOrNull()
+                ?.lead
         }
     }
 
@@ -536,8 +535,7 @@ class LibraryViewModel(
         val mangas = selectedManga
         appScope.launch {
             mangas.forEach { manga ->
-                val chapters = getNextChapters.await(manga.id, isDownloaded = isQueuedOrDownloaded(manga))
-                    .filterNotQueuedOrDownloaded(manga)
+                val chapters = getNextChapters.awaitToDownload(manga.id, isDownloaded(manga), isQueued())
                     .let { if (amount != null) it.take(amount) else it }
 
                 downloadManager.downloadChapters(manga, chapters)
@@ -549,33 +547,24 @@ class LibraryViewModel(
         val mangas = selectedManga
         appScope.launch {
             mangas.forEach { manga ->
-                val chapters = getBookmarkedChaptersByMangaId.await(manga.id)
-                    .oneVersionEach(isDownloaded = isQueuedOrDownloaded(manga))
-                    .filterNotQueuedOrDownloaded(manga)
+                // Excluded scanlators' bookmarks too, as before
+                val chapters = getChaptersByMangaId.await(manga.id)
+                    .pickedChapters(isDownloaded = isDownloaded(manga), isQueued = isQueued()) {
+                        it.bookmark && !it.downloaded && !it.queued
+                    }
+                    .map { it.lead }
                 downloadManager.downloadChapters(manga, chapters)
             }
         }
     }
 
-    // A chapter with a version downloaded or queued is represented by that one, which is then left out
-    private fun isQueuedOrDownloaded(manga: Manga): (Chapter) -> Boolean {
-        val queuedDownloads = downloadManager.getQueuedDownloadsByChapterId()
-        return { chapter ->
-            chapter.id in queuedDownloads ||
-                downloadManager.isChapterDownloaded(
-                    chapter.name,
-                    chapter.scanlator,
-                    chapter.url,
-                    manga.title,
-                    manga.source,
-                )
-        }
+    private fun isDownloaded(manga: Manga): (Chapter) -> Boolean = { chapter ->
+        downloadManager.isChapterDownloaded(chapter.name, chapter.scanlator, chapter.url, manga.title, manga.source)
     }
 
-    private fun List<Chapter>.filterNotQueuedOrDownloaded(manga: Manga): List<Chapter> {
+    private fun isQueued(): (Chapter) -> Boolean {
         val queuedDownloads = downloadManager.getQueuedDownloadsByChapterId()
-        val downloadedChapterIds = downloadManager.getDownloadedChapterIds(this, manga)
-        return fastFilterNot { it.id in queuedDownloads || it.id in downloadedChapterIds }
+        return { it.id in queuedDownloads }
     }
 
     /**

@@ -161,7 +161,13 @@ private class VersionSet(index: Int, entry: VersionEntry) {
 }
 
 /** A series' entry as far as telling and picking its versions goes. */
-data class ChapterVersion(val mangaId: Long, val key: VersionKey, val read: Boolean, val lastPageRead: Long) {
+data class ChapterVersion(
+    val mangaId: Long,
+    val key: VersionKey,
+    val read: Boolean,
+    val bookmark: Boolean,
+    val lastPageRead: Long,
+) {
     /** Opened in the reader and left before the end. */
     val isStarted: Boolean
         get() = !read && lastPageRead > 0
@@ -171,12 +177,35 @@ data class ChapterVersion(val mangaId: Long, val key: VersionKey, val read: Bool
 }
 
 fun Chapter.asVersion(): ChapterVersion {
-    return ChapterVersion(mangaId = mangaId, key = versionKey, read = read, lastPageRead = lastPageRead.toLong())
+    return ChapterVersion(
+        mangaId = mangaId,
+        key = versionKey,
+        read = read,
+        bookmark = bookmark,
+        lastPageRead = lastPageRead.toLong(),
+    )
 }
 
-/** A chapter is read when any of its versions is. */
-val List<Chapter>.isAnyRead: Boolean
-    get() = any { it.read }
+/** What a chapter is: each holds when it does for any of its versions. Started means opened but not read. */
+data class ChapterState(
+    val read: Boolean,
+    val started: Boolean,
+    val bookmark: Boolean,
+    val downloaded: Boolean,
+    val queued: Boolean,
+)
+
+/** The state of the chapter whose versions these are, given whether any version is [downloaded] or [queued]. */
+fun List<ChapterVersion>.chapterState(downloaded: Boolean = false, queued: Boolean = false): ChapterState {
+    val read = any { it.read }
+    return ChapterState(
+        read = read,
+        started = !read && any { it.lastPageRead > 0 },
+        bookmark = any { it.bookmark },
+        downloaded = downloaded,
+        queued = queued,
+    )
+}
 
 /**
  * The order of a series' scanlators: the ones whose versions were opened when there was a choice, then the ones with
@@ -223,19 +252,17 @@ class ScanlatorPreference(chapters: List<List<ChapterVersion>>) {
 }
 
 /**
- * The version of a chapter to show and open: one that [matches] first, then one that is half read, then a read one,
- * then a downloaded one, then the preferred scanlator's, then the first in source order.
+ * The version of a chapter to show and open when nothing else decides: one that is half read, then a read one, then a
+ * downloaded one, then the preferred scanlator's, then the first in source order.
  */
 fun <T> List<T>.leadVersion(
-    version: (T) -> ChapterVersion,
+    toVersion: (T) -> ChapterVersion,
     preference: ScanlatorPreference,
     isDownloaded: (T) -> Boolean = { false },
-    matches: (T) -> Boolean = { true },
 ): T {
-    return map { it to version(it) }
+    return map { it to toVersion(it) }
         .minWith(
-            compareBy<Pair<T, ChapterVersion>> { (item) -> !matches(item) }
-                .thenBy { (_, version) -> !version.isStarted }
+            compareBy<Pair<T, ChapterVersion>> { (_, version) -> !version.isStarted }
                 .thenBy { (_, version) -> !version.read }
                 .thenBy { (item) -> !isDownloaded(item) }
                 .thenBy { (_, version) -> preference.rankOf(version) }
@@ -245,25 +272,70 @@ fun <T> List<T>.leadVersion(
         .first
 }
 
+/** A chapter with all its [versions], in list order, the [lead] among them and its [state]. */
+data class PickedChapter<T>(val lead: T, val versions: List<T>, val state: ChapterState)
+
 /**
- * One version of each chapter, in the order of the list. [current] stands for its own chapter, and the others are
- * taken from its scanlator where it has them, and from their lead otherwise. With [onlyUnread], chapters with a read
- * version are left out.
+ * Splits lists of entries of type [T] into chapters and picks the version that stands for each, the same way wherever
+ * chapters are listed, opened or downloaded. [version] describes an entry, [isDownloaded] and [isQueued] say whether it
+ * is downloaded or waiting to be.
  */
-fun List<Chapter>.oneVersionEach(
-    current: Chapter? = null,
-    onlyUnread: Boolean = false,
-    isDownloaded: (Chapter) -> Boolean = { false },
-): List<Chapter> {
-    val chapters = groupVersions()
-    val preference = ScanlatorPreference.of(chapters)
-    return chapters
-        .filter { !onlyUnread || !it.isAnyRead }
-        .map { versions ->
-            versions.firstOrNull { it.id == current?.id }
-                ?: versions.firstOrNull { current != null && it.scanlator == current.scanlator }
-                ?: versions.leadVersion({ it.asVersion() }, preference, isDownloaded)
+class VersionPicker<T>(
+    private val version: (T) -> ChapterVersion,
+    private val isDownloaded: (T) -> Boolean = { false },
+    private val isQueued: (T) -> Boolean = { false },
+) {
+
+    fun stateOf(versions: List<T>): ChapterState {
+        return versions.map(version).chapterState(versions.any(isDownloaded), versions.any(isQueued))
+    }
+
+    /**
+     * The chapters of a series' whole list [inReadingOrder], in reading order. Only the chapters whose state [keep]
+     * holds for stay, and the one with [current]. Each is led by the version [pickLead] picks.
+     */
+    fun chapters(
+        inReadingOrder: List<T>,
+        current: T? = null,
+        keep: (ChapterState) -> Boolean = { true },
+    ): List<PickedChapter<T>> {
+        val chapters = inReadingOrder.groupVersions { version(it).key }
+        val preference = ScanlatorPreference(chapters.map { versions -> versions.map(version) })
+        val currentVersion = current?.let(version)
+        return chapters.mapNotNull { versions ->
+            val state = stateOf(versions)
+            val isCurrent = currentVersion != null && versions.any { version(it).key.id == currentVersion.key.id }
+            if (!isCurrent && !keep(state)) return@mapNotNull null
+            PickedChapter(pickLead(versions, preference, currentVersion, keep), versions, state)
         }
+    }
+
+    /**
+     * The version of a chapter's [versions] that stands for it. [current] stands for its own chapter. Otherwise it's one
+     * of the versions that [keep] holds for on their own, where there are some: the one by [current]'s scanlator, or
+     * else the [leadVersion].
+     */
+    fun pickLead(
+        versions: List<T>,
+        preference: ScanlatorPreference,
+        current: ChapterVersion? = null,
+        keep: (ChapterState) -> Boolean = { true },
+    ): T {
+        versions.firstOrNull { version(it).key.id == current?.key?.id }?.let { return it }
+        val kept = versions.filter { keep(stateOf(listOf(it))) }.ifEmpty { versions }
+        return kept.firstOrNull { current != null && version(it).scanlatorKey == current.scanlatorKey }
+            ?: kept.leadVersion(version, preference, isDownloaded)
+    }
+}
+
+/** Splits a series' whole list into chapters, one [PickedChapter] each, in the order of the list. */
+fun List<Chapter>.pickedChapters(
+    current: Chapter? = null,
+    isDownloaded: (Chapter) -> Boolean = { false },
+    isQueued: (Chapter) -> Boolean = { false },
+    keep: (ChapterState) -> Boolean = { true },
+): List<PickedChapter<Chapter>> {
+    return VersionPicker<Chapter>({ it.asVersion() }, isDownloaded, isQueued).chapters(this, current, keep)
 }
 
 /**
@@ -272,11 +344,9 @@ fun List<Chapter>.oneVersionEach(
  */
 fun List<Chapter>.newChapters(added: List<Chapter>): List<Chapter> {
     val addedIds = added.mapTo(HashSet()) { it.id }
-    val chapters = groupVersions()
-    val preference = ScanlatorPreference.of(chapters)
-    return chapters
-        .filter { versions -> versions.all { it.id in addedIds } }
-        .map { versions -> versions.leadVersion({ it.asVersion() }, preference) }
+    return pickedChapters()
+        .filter { chapter -> chapter.versions.all { it.id in addedIds } }
+        .map { it.lead }
 }
 
 /**

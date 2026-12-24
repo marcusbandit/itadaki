@@ -425,23 +425,13 @@ class ChapterVersionsTest {
         }
 
         @Test
-        fun `a matching version leads over everything else`() {
-            val started = vellum.copy(lastPageRead = 5)
-
-            listOf(harbor, started, tidal).leadVersion({
-                it.asVersion()
-            }, preference, matches = { it == tidal }) shouldBe
-                tidal
-        }
-
-        @Test
         fun `without anything else the first in source order leads`() {
             versions.leadVersion({ it.asVersion() }, ScanlatorPreference(emptyList())) shouldBe tidal
         }
     }
 
     @Nested
-    inner class OneVersionEach {
+    inner class Picking {
 
         private val oneHarbor = chapter("1", "Harbor", order = 5)
         private val oneVellum = chapter("1", "Vellum", order = 4)
@@ -451,11 +441,13 @@ class ChapterVersionsTest {
         private val fourHarbor = chapter("4", "Harbor", order = 0)
         private val inReadingOrder = listOf(oneHarbor, oneVellum, twoVellum, twoHarbor, threeVellum, fourHarbor)
 
+        private fun List<PickedChapter<Chapter>>.leads() = map { it.lead }
+
         @Test
         fun `keeps to the scanlator being read`() {
-            inReadingOrder.oneVersionEach(current = oneVellum) shouldBe
+            inReadingOrder.pickedChapters(current = oneVellum).leads() shouldBe
                 listOf(oneVellum, twoVellum, threeVellum, fourHarbor)
-            inReadingOrder.oneVersionEach(current = oneHarbor) shouldBe
+            inReadingOrder.pickedChapters(current = oneHarbor).leads() shouldBe
                 listOf(oneHarbor, twoHarbor, threeVellum, fourHarbor)
         }
 
@@ -465,7 +457,7 @@ class ChapterVersionsTest {
             val chapters = listOf(oneHarbor, oneVellum, started, twoHarbor, threeVellum, fourHarbor)
 
             // Vellum is the one being read, so it leads where nothing else decides
-            chapters.oneVersionEach() shouldBe listOf(oneVellum, started, threeVellum, fourHarbor)
+            chapters.pickedChapters().leads() shouldBe listOf(oneVellum, started, threeVellum, fourHarbor)
         }
 
         @Test
@@ -473,7 +465,94 @@ class ChapterVersionsTest {
             val read = oneVellum.copy(read = true)
             val chapters = listOf(oneHarbor, read, twoVellum, twoHarbor, threeVellum, fourHarbor)
 
-            chapters.oneVersionEach(onlyUnread = true) shouldBe listOf(twoVellum, threeVellum, fourHarbor)
+            chapters.pickedChapters { !it.read }.leads() shouldBe listOf(twoVellum, threeVellum, fourHarbor)
+        }
+
+        @Test
+        fun `keeps the chapter being read whatever the filter says`() {
+            val read = oneVellum.copy(read = true)
+            val chapters = listOf(oneHarbor, read, twoVellum, twoHarbor, threeVellum, fourHarbor)
+
+            chapters.pickedChapters(current = read) { !it.read }.leads() shouldBe
+                listOf(read, twoVellum, threeVellum, fourHarbor)
+        }
+
+        @Test
+        fun `a late version stands where its chapter comes in reading`() {
+            val sixtyHarbor = chapter("60", "Harbor", order = 2)
+            val sixtyOne = chapter("61", "Harbor", order = 1)
+            val sixtyVellum = chapter("60", "Vellum", order = 0)
+
+            // In reading order, the late Vellum 60 comes last
+            val chapters = listOf(sixtyHarbor, sixtyOne, sixtyVellum).pickedChapters()
+
+            chapters.map { it.lead.chapterNumber } shouldBe listOf(60.0, 61.0)
+            chapters.first().versions shouldBe listOf(sixtyHarbor, sixtyVellum)
+        }
+
+        @Test
+        fun `a chapter with a version downloaded or queued isn't downloaded again`() {
+            val fiveHarbor = chapter("5", "Harbor", order = 5, lastPageRead = 3)
+            val fiveVellum = chapter("5", "Vellum", order = 4)
+            val six = chapter("6", "Harbor", order = 3)
+            val sevenHarbor = chapter("7", "Harbor", order = 2)
+            val sevenVellum = chapter("7", "Vellum", order = 1)
+            val chapters = listOf(fiveHarbor, fiveVellum, six, sevenHarbor, sevenVellum)
+
+            chapters
+                .pickedChapters(isDownloaded = { it == fiveVellum }, isQueued = { it == sevenVellum }) {
+                    !it.read && !it.downloaded && !it.queued
+                }
+                .leads() shouldBe listOf(six)
+        }
+
+        @Test
+        fun `a bookmarked version leads among the bookmarked chapters`() {
+            val harbor = chapter("8", "Harbor", order = 3)
+            val vellum = chapter("8", "Vellum", order = 2).copy(bookmark = true)
+            val nine = chapter("9", "Harbor", order = 1)
+            // Harbor has more chapters, so it leads where nothing else decides
+            val chapters = listOf(harbor, vellum, nine)
+
+            chapters.pickedChapters { it.bookmark && !it.downloaded }.leads() shouldBe listOf(vellum)
+        }
+
+        @Test
+        fun `with downloaded only, a chapter goes by its downloaded version`() {
+            val fiveHarbor = chapter("5", "Harbor", order = 3, lastPageRead = 3)
+            val fiveVellum = chapter("5", "Vellum", order = 2)
+            val six = chapter("6", "Harbor", order = 1)
+            val downloaded = setOf(fiveVellum, six)
+
+            listOf(fiveHarbor, fiveVellum, six)
+                .pickedChapters(isDownloaded = { it in downloaded }) { !it.read && it.downloaded }
+                .first()
+                .lead shouldBe fiveVellum
+        }
+
+        @Test
+        fun `filters leave out whole chapters across seasons`() {
+            // Two seasons of chapters 4 to 6 and 1 to 5, both with a chapter 5 by Harbor and Vellum
+            val oldFour = chapter("4", "Harbor", order = 13)
+            val oldFiveHarbor = chapter("5", "Harbor", order = 12)
+            val oldFiveVellum = chapter("5", "Vellum", order = 11)
+            val oldSix = chapter("6", "Harbor", order = 10)
+            val newSeason = (1..4).map { chapter("$it", "Harbor", order = 10L - it) }
+            val newFiveHarbor = chapter("5", "Harbor", order = 1)
+            val newFiveVellum = chapter("5", "Vellum", order = 0)
+            val chapters = listOf(oldFour, oldFiveHarbor, oldFiveVellum, oldSix) + newSeason +
+                listOf(newFiveHarbor, newFiveVellum)
+            val downloaded = setOf(oldFiveVellum, newFiveHarbor)
+
+            val notDownloaded = chapters
+                .pickedChapters(current = oldFour, isDownloaded = { it in downloaded }) { !it.downloaded }
+                .leads()
+            notDownloaded shouldBe listOf(oldFour, oldSix) + newSeason
+
+            val onlyDownloaded = chapters
+                .pickedChapters(current = oldFour, isDownloaded = { it in downloaded }) { it.downloaded }
+                .leads()
+            onlyDownloaded shouldBe listOf(oldFour, oldFiveVellum, newFiveHarbor)
         }
     }
 

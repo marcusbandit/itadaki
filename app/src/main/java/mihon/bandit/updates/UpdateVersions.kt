@@ -25,7 +25,7 @@ internal fun List<UpdatesItem>.mergeVersions(candidates: VersionCandidates): Lis
             val chapter = chapterOf[items.first().update.chapterId]
             if (chapter == null || chapter.size == 1) return@map items.single()
             val lead = items.leadVersion(
-                version = { versionsById.getValue(it.update.chapterId) },
+                toVersion = { versionsById.getValue(it.update.chapterId) },
                 preference = preferences.getValue(items.first().update.mangaId),
                 isDownloaded = { it.downloadStateProvider() == Download.State.DOWNLOADED },
             )

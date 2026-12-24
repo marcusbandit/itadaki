@@ -5,7 +5,7 @@
 libraryVersions:
 SELECT
     V.id, V.manga_id, V.remote_number, V.remote_volume, V.remote_language, V.remote_scanlators, V.remote_order,
-    V.user_read, V.user_last_page_read
+    V.user_read, V.user_bookmark, V.user_last_page_read
 FROM (
     SELECT C.*, count(*) OVER (PARTITION BY C.manga_id, CAST(C.remote_number AS INTEGER)) AS whole_count
     FROM chapter C
@@ -29,7 +29,7 @@ WHERE V.whole_count > 1;
 versionsOfUpdates:
 SELECT
     V.id, V.manga_id, V.remote_number, V.remote_volume, V.remote_language, V.remote_scanlators, V.remote_order,
-    V.user_read, V.user_last_page_read
+    V.user_read, V.user_bookmark, V.user_last_page_read
 FROM (
     SELECT
         C.*,
