@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import coil3.imageLoader
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
@@ -112,6 +113,9 @@ private suspend fun Context.loadSeed(cover: MangaCover): Color? {
         .size(SEED_IMAGE_SIZE)
         // The pixels have to be read
         .allowHardware(false)
+        // Without a transformation the size isn't part of the key, so this small copy would replace the cover a list
+        // or page shows, which would then load again
+        .memoryCachePolicy(CachePolicy.DISABLED)
         .build()
     val image = imageLoader.execute(request).image ?: return null
     return withContext(Dispatchers.Default) { image.toBitmap().asImageBitmap().themeColorOrNull() }
