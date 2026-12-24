@@ -11,7 +11,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -25,8 +24,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
@@ -89,21 +90,31 @@ internal class CoverTransitions(private val sharedScope: SharedTransitionScope) 
     }
 
     @Composable
-    fun Modifier.shared(mangaId: Long, visibilityScope: AnimatedVisibilityScope, isPage: Boolean): Modifier {
+    fun Modifier.shared(mangaId: Long, visibilityScope: AnimatedVisibilityScope): Modifier {
         val boundsSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
         return with(sharedScope) {
             sharedElement(
                 sharedContentState = rememberSharedContentState("cover-$mangaId"),
                 animatedVisibilityScope = visibilityScope,
                 boundsTransform = BoundsTransform { _, _ -> boundsSpec },
-                // The page's own cover belongs behind its title, while a list would cut the returning one off
-                renderInOverlayDuringTransition = !isPage,
-                clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(origin?.corner ?: 0.dp)),
+                // Above everything, or the page's buttons and rows, or the list around the cover, would cut it off
+                renderInOverlayDuringTransition = true,
+                // Both covers clip themselves, and a clip here would cut off the page cover's shadow
+                clipInOverlayDuringTransition = NoOverlayClip,
             )
         }
     }
 
     private data class Origin(val place: String, val mangaId: Long, val corner: Dp)
+}
+
+private val NoOverlayClip = object : SharedTransitionScope.OverlayClip {
+    override fun getClipPath(
+        sharedContentState: SharedTransitionScope.SharedContentState,
+        bounds: Rect,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Path? = null
 }
 
 private val LocalCoverTransitions = staticCompositionLocalOf<CoverTransitions?> { null }
@@ -152,7 +163,7 @@ internal fun Modifier.coverOrigin(mangaId: Long): Modifier {
     val visibility = LocalScreenVisibility.current ?: return this
     val place = LocalCoverPlace.current ?: return this
     if (!transitions.isOrigin(place, mangaId)) return this
-    return with(transitions) { shared(mangaId, visibility, isPage = false) }
+    return with(transitions) { shared(mangaId, visibility) }
 }
 
 /** Marks the cover at the top of the page of [mangaId]. */
@@ -161,7 +172,7 @@ internal fun Modifier.coverTarget(mangaId: Long): Modifier {
     val transitions = LocalCoverTransitions.current ?: return this
     val visibility = LocalScreenVisibility.current ?: return this
     if (!transitions.isOpen(mangaId)) return this
-    return with(transitions) { shared(mangaId, visibility, isPage = true) }
+    return with(transitions) { shared(mangaId, visibility) }
 }
 
 /**
