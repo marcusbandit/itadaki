@@ -2,10 +2,11 @@
 """A stand-in for AniList that debug builds talk to, so testing never touches a real list.
 
     python3 tools/demo-anilist/server.py
-    python3 tools/demo-anilist/server.py --backup library.tachibk --state list.json
+    python3 tools/demo-anilist/server.py --backup ~/library.tachibk --state ~/demo-anilist.json
 
 The first starts with the invented list next to this file. The second takes the AniList entries out
-of an app backup, and keeps changes in list.json, which later runs go on from.
+of an app backup, and keeps changes in the state file, which later runs go on from. Both
+hold a real library, so keep them outside the repo.
 
 Then, with a device or an emulator connected:
 
@@ -17,7 +18,7 @@ Log in to AniList in the app's settings as usual, or from the computer:
         -n com.marcusrosado.itadaki.dev/eu.kanade.tachiyomi.ui.setting.track.TrackLoginActivity \\
         -d "'mihon://anilist-auth#access_token=demo'"
 
-GET /list returns the list. POST /list merges a JSON object of the same shape into it, to stand in for
+GET /list returns every series it knows, with a null status for those not on the list. POST /list merges a JSON object of the same shape into it, to stand in for
 changes made on AniList itself. Every request the app makes is printed.
 """
 
@@ -27,11 +28,14 @@ import json
 import struct
 import threading
 import zlib
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ANILIST = 2
 STATUSES = {1: "CURRENT", 2: "COMPLETED", 3: "PAUSED", 4: "DROPPED", 5: "PLANNING", 6: "REPEATING"}
+# Names the debug build, as an installed release takes mihon:// links too and would try this login on AniList
+LOGIN = "intent://anilist-auth?access_token=demo#Intent;scheme=mihon;package=com.marcusrosado.itadaki.dev;end"
 NO_DATE = {"year": None, "month": None, "day": None}
 
 
@@ -60,6 +64,13 @@ def protobuf_fields(data):
         position += size
 
 
+def fuzzy_date(millis):
+    if not millis:
+        return NO_DATE
+    date = datetime.fromtimestamp(millis / 1000)
+    return {"year": date.year, "month": date.month, "day": date.day}
+
+
 def list_from_backup(path):
     # Field numbers are the ones in BackupManga and BackupTracking
     entries = {}
@@ -81,6 +92,8 @@ def list_from_backup(path):
                 "chapters": track.get(7) or None,
                 "score": struct.unpack("<f", track[8])[0] if 8 in track else 0,
                 "private": bool(track.get(12)),
+                "startedAt": fuzzy_date(track.get(10)),
+                "completedAt": fuzzy_date(track.get(11)),
             }
     return entries
 
@@ -90,14 +103,19 @@ class DemoList:
         self.entries = entries
         self.state = state
         self.lock = threading.Lock()
-        self.titles = {}
 
     def save(self):
         if self.state:
             self.state.write_text(json.dumps(self.entries, indent=1, ensure_ascii=False))
 
-    def by_library_id(self, library_id):
-        return next((item for item in self.entries.items() if item[1]["library_id"] == library_id), (None, None))
+    def know(self, media_id, title):
+        return self.entries.setdefault(
+            str(media_id),
+            {"library_id": int(media_id), "title": title, "status": None, "progress": 0},
+        )
+
+    def on_list(self, library_id):
+        return next((e for e in self.entries.values() if e["status"] and e["library_id"] == library_id), None)
 
     def media(self, media_id, entry):
         return {
@@ -123,7 +141,7 @@ class DemoList:
 
     def AniListGetLibManga(self, manga_id, user_id):
         entry = self.entries.get(str(manga_id))
-        if not entry:
+        if not entry or not entry["status"]:
             return {"Page": {"mediaList": []}}
         item = {
             "id": entry["library_id"],
@@ -151,23 +169,18 @@ class DemoList:
         # Any other title exists too, so every series can be put on the list
         if not any(media["title"]["userPreferred"].lower() == wanted for media in found):
             media_id = 900_000_000 + zlib.crc32(wanted.encode()) % 100_000_000
-            found.append(self.media(media_id, {"title": search.strip()}))
-            self.titles[str(media_id)] = search.strip()
+            found.append(self.media(media_id, self.know(media_id, search.strip())))
+            self.save()
         return {"Page": {"media": found}}
 
     def AniListAddManga(self, manga_id, progress, status, private):
-        self.entries[str(manga_id)] = {
-            "library_id": manga_id,
-            "title": self.titles.get(str(manga_id), f"Series {manga_id}"),
-            "status": status,
-            "progress": progress,
-            "private": private,
-        }
+        entry = self.know(manga_id, f"Series {manga_id}")
+        entry.update(progress=progress, status=status, private=private)
         self.save()
-        return {"SaveMediaListEntry": {"id": manga_id}}
+        return {"SaveMediaListEntry": {"id": entry["library_id"]}}
 
     def AniListUpdateManga(self, library_id, progress, status, private, score, startedAt, completedAt):
-        _, entry = self.by_library_id(library_id)
+        entry = self.on_list(library_id)
         if not entry:
             return None
         entry.update(
@@ -182,11 +195,11 @@ class DemoList:
         return {"SaveMediaListEntry": {"id": library_id}}
 
     def AniListDeleteManga(self, library_id):
-        media_id, _ = self.by_library_id(library_id)
-        if media_id:
-            del self.entries[media_id]
+        entry = self.on_list(library_id)
+        if entry:
+            entry.update(status=None, progress=0, score=0, private=False, startedAt=NO_DATE, completedAt=NO_DATE)
             self.save()
-        return {"DeleteMediaListEntry": {"deleted": media_id is not None}}
+        return {"DeleteMediaListEntry": {"deleted": entry is not None}}
 
 
 def handler(demo):
@@ -202,22 +215,28 @@ def handler(demo):
             self.end_headers()
             self.wfile.write(data)
 
+        def page(self, body):
+            data = body.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
         def do_GET(self):
             if self.path.startswith("/login"):
-                self.send_response(302)
-                self.send_header("Location", "mihon://anilist-auth#access_token=demo")
-                self.send_header("Content-Length", "0")
-                self.end_headers()
+                self.page(f'<a href="{LOGIN}" style="font: 48px sans-serif">Log in</a>')
             else:
-                self.reply(demo.entries)
+                with demo.lock:
+                    self.reply(demo.entries)
 
         def do_POST(self):
             request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             with demo.lock:
                 if self.path == "/list":
                     for media_id, change in request.items():
-                        new = {"library_id": int(media_id), "title": f"Series {media_id}", "progress": 0}
-                        demo.entries[media_id] = {**demo.entries.get(media_id, new), **change}
+                        entry = demo.know(media_id, f"Series {media_id}")
+                        entry.update({"status": entry["status"] or "CURRENT", **change})
                     demo.save()
                     return self.reply(demo.entries)
                 operation, variables = request["operationName"], request.get("variables") or {}
