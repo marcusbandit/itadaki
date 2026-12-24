@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import mihon.bandit.chapter.newChapters
 import tachiyomi.data.chapter.ChapterSanitizer
 import tachiyomi.domain.chapter.interactor.ShouldUpdateDbChapter
 import tachiyomi.domain.chapter.model.Chapter
@@ -255,6 +256,8 @@ class SyncChaptersWithSource(
         // Note that last_update actually represents last time the chapter list changed at all
         updateManga.awaitUpdateFetchIntervalAndLastUpdate(manga, timeZone, now, fetchWindow, foundRelease)
 
-        return added.filterNot { it.url in changedOrDuplicateReadUrls || it.isExcluded() }
+        val reported = added.filterNot { it.url in changedOrDuplicateReadUrls || it.isExcluded() }
+        if (reported.isEmpty()) return reported
+        return chapterRepository.getChapterByMangaId(manga.id, applyScanlatorFilter = true).newChapters(reported)
     }
 }
