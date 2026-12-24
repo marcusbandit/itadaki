@@ -13,10 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +56,8 @@ import eu.kanade.tachiyomi.util.system.LocaleHelper
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.startActivityOrToast
 import mihon.bandit.hidden.HideExtensionSwitch
+import mihon.bandit.ui.GroupHeader
+import mihon.bandit.ui.segment
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Settings
@@ -171,12 +172,14 @@ private fun ExtensionDetails(
             )
         }
 
-        items(
+        itemsIndexed(
             items = sources,
-            key = { it.source.id },
-        ) { source ->
+            key = { _, it -> it.source.id },
+        ) { index, source ->
             SourceSwitchPreference(
-                modifier = Modifier.animateItem(),
+                modifier = Modifier
+                    .animateItem()
+                    .segment(isFirst = index == 0, isLast = index == sources.lastIndex),
                 source = source,
                 onClickSourcePreferences = onClickSourcePreferences,
                 onClickSource = onClickSource,
@@ -368,7 +371,7 @@ private fun DetailsHeader(
         )
         HideExtensionSwitch(extension.pkgName)
 
-        HorizontalDivider()
+        GroupHeader(text = stringResource(MR.strings.label_sources))
     }
 }
 

@@ -50,7 +50,9 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
 - On phones the tab bar floats over the page. A cover you tap grows into its series' page and shrinks back when you
   leave.
 - Covers show their titles below them unless you pick another display mode, in the library and in sources.
-- Browse and the pages it opens have the library's tabs, chips and buttons.
+- Browse has the library's look: chips for its tabs and listings, and sources, extensions and the migration list in
+  cards grouped by language or state. An extension's button shows its install progress and cancels it, an update is
+  one tap, and an extension that doesn't load is tinted, with Trust on its button when it's untrusted.
 - Pull to reload and loading screens show Material's shape-changing spinner. When you pull, it grows below the bar at
   the top, in the page's colours.
 - Library updates run every 12 hours on any unmetered network by default, and skip only finished series.

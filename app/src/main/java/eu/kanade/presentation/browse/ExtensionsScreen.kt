@@ -1,10 +1,7 @@
 package eu.kanade.presentation.browse
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,15 +10,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -33,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,27 +35,23 @@ import eu.kanade.presentation.browse.components.BaseBrowseItem
 import eu.kanade.presentation.browse.components.ExtensionIcon
 import eu.kanade.presentation.browse.components.ExtensionPill
 import eu.kanade.presentation.browse.components.label
-import eu.kanade.presentation.components.WarningBanner
 import eu.kanade.presentation.util.rememberRequestPackageInstallsPermissionState
 import eu.kanade.tachiyomi.extension.model.Extension
-import eu.kanade.tachiyomi.extension.model.InstallStep
-import eu.kanade.tachiyomi.extension.util.ExtensionLoader
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionUiModel
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionsViewModel
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.launchRequestPackageInstallsPermission
+import mihon.bandit.browse.ExtensionActions
+import mihon.bandit.browse.InstallPermissionCard
+import mihon.bandit.browse.extensionRowColor
+import mihon.bandit.ui.GroupHeader
+import mihon.bandit.ui.segment
 import mihon.core.navigation.ExtensionStoresRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.domain.extension.model.ExtensionStore
 import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.rounded.Close
-import mihon.icons.materialsymbols.rounded.Download
-import mihon.icons.materialsymbols.rounded.Info
-import mihon.icons.materialsymbols.rounded.Public
-import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Settings
-import mihon.icons.materialsymbols.rounded.VerifiedUser
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
@@ -75,7 +62,6 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.screens.LoadingScreen
-import tachiyomi.presentation.core.theme.header
 import tachiyomi.presentation.core.util.plus
 
 @Composable
@@ -166,12 +152,7 @@ private fun ExtensionContent(
     ) {
         if (!installGranted && state.installer?.requiresSystemPermission == true) {
             item(key = "extension-permissions-warning") {
-                WarningBanner(
-                    textRes = MR.strings.ext_permission_install_apps_warning,
-                    modifier = Modifier.clickable {
-                        context.launchRequestPackageInstallsPermission()
-                    },
-                )
+                InstallPermissionCard(onClick = { context.launchRequestPackageInstallsPermission() })
             }
         }
 
@@ -186,12 +167,7 @@ private fun ExtensionContent(
                             if (header.textRes == MR.strings.ext_updates_pending) {
                                 {
                                     Button(onClick = { onClickUpdateAll() }) {
-                                        Text(
-                                            text = stringResource(MR.strings.ext_update_all),
-                                            style = LocalTextStyle.current.copy(
-                                                color = MaterialTheme.colorScheme.onPrimary,
-                                            ),
-                                        )
+                                        Text(text = stringResource(MR.strings.ext_update_all))
                                     }
                                 }
                             } else {
@@ -212,13 +188,19 @@ private fun ExtensionContent(
                 }
             }
 
-            items(
+            itemsIndexed(
                 items = items,
-                contentType = { "item" },
-                key = { it.key },
-            ) { item ->
+                contentType = { _, _ -> "item" },
+                key = { _, it -> it.key },
+            ) { index, item ->
                 ExtensionItem(
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier
+                        .animateItem()
+                        .segment(
+                            isFirst = index == 0,
+                            isLast = index == items.lastIndex,
+                            color = extensionRowColor(item.extension),
+                        ),
                     item = item,
                     onClickItem = {
                         when (it) {
@@ -311,21 +293,20 @@ private fun ExtensionItem(
         onClickItem = { onClickItem(extension) },
         onLongClickItem = { onLongClickItem(extension) },
         icon = {
-            ExtensionItemIcon(extension = extension, installStep = installStep)
+            ExtensionIcon(extension = extension, modifier = Modifier.size(48.dp))
         },
         action = {
-            ExtensionItemActions(
+            ExtensionActions(
                 extension = extension,
                 installStep = installStep,
-                onClickItemCancel = onClickItemCancel,
-                onClickItemAction = onClickItemAction,
-                onClickItemSecondaryAction = onClickItemSecondaryAction,
+                onCancel = { onClickItemCancel(extension) },
+                onAction = { onClickItemAction(extension) },
+                onSecondaryAction = { onClickItemSecondaryAction(extension) },
             )
         },
     ) {
         ExtensionItemContent(
             extension = extension,
-            installStep = installStep,
             store = store,
             modifier = Modifier.weight(1f),
         )
@@ -335,7 +316,6 @@ private fun ExtensionItem(
 @Composable
 private fun ExtensionItemContent(
     extension: Extension,
-    installStep: InstallStep,
     store: ExtensionStore?,
     modifier: Modifier = Modifier,
 ) {
@@ -359,38 +339,7 @@ private fun ExtensionItemContent(
             )
         }
 
-        ExtensionItemMetadata(extension = extension, installStep = installStep)
-    }
-}
-
-@Composable
-private fun ExtensionItemIcon(
-    extension: Extension,
-    installStep: InstallStep,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier.size(48.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        val idle = installStep.isCompleted()
-        if (!idle) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(48.dp),
-                strokeWidth = 2.dp,
-            )
-        }
-
-        val padding by animateDpAsState(
-            targetValue = if (idle) 0.dp else 8.dp,
-            label = "iconPadding",
-        )
-        ExtensionIcon(
-            extension = extension,
-            modifier = Modifier
-                .matchParentSize()
-                .padding(padding),
-        )
+        ExtensionItemMetadata(extension = extension)
     }
 }
 
@@ -401,7 +350,6 @@ private fun ExtensionItemIcon(
 @Composable
 private fun ExtensionItemMetadata(
     extension: Extension,
-    installStep: InstallStep,
     modifier: Modifier = Modifier,
 ) {
     FlowRow(
@@ -428,12 +376,6 @@ private fun ExtensionItemMetadata(
         }
 
         val notable = listOfNotNull(
-            when (installStep) {
-                InstallStep.Pending -> MR.strings.ext_pending
-                InstallStep.Downloading -> MR.strings.ext_downloading
-                InstallStep.Installing -> MR.strings.ext_installing
-                else -> null
-            }?.let { it to MaterialTheme.colorScheme.primary },
             when {
                 extension is Extension.NotLoaded ->
                     extension.reason.labelRes?.let { it to MaterialTheme.colorScheme.error }
@@ -448,67 +390,6 @@ private fun ExtensionItemMetadata(
         )
         notable.forEach { (label, color) ->
             ExtensionPill(text = stringResource(label), color = color)
-        }
-    }
-}
-
-@Composable
-private fun ExtensionItemActions(
-    extension: Extension,
-    installStep: InstallStep,
-    modifier: Modifier = Modifier,
-    onClickItemCancel: (Extension) -> Unit = {},
-    onClickItemAction: (Extension) -> Unit = {},
-    onClickItemSecondaryAction: (Extension) -> Unit = {},
-) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (!installStep.isCompleted()) {
-            IconButton(onClick = { onClickItemCancel(extension) }) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.Close,
-                    contentDescription = stringResource(MR.strings.action_cancel),
-                )
-            }
-            return@Row
-        }
-
-        val secondaryAction = when (extension) {
-            is Extension.Available -> {
-                (MaterialSymbols.Rounded.Public to MR.strings.action_open_in_web_view)
-                    .takeIf { extension.sources.isNotEmpty() }
-            }
-            is Extension.Loaded -> MaterialSymbols.Rounded.Settings to MR.strings.action_settings
-            is Extension.NotLoaded -> if (extension.reason is Extension.NotLoaded.Reason.Untrusted) {
-                MaterialSymbols.Rounded.VerifiedUser to MR.strings.ext_trust
-            } else {
-                MaterialSymbols.Rounded.Info to MR.strings.ext_not_loaded_details
-            }
-        }
-        secondaryAction?.let { (icon, label) ->
-            IconButton(onClick = { onClickItemSecondaryAction(extension) }) {
-                Icon(imageVector = icon, contentDescription = stringResource(label))
-            }
-        }
-
-        val action = when {
-            installStep == InstallStep.Error -> MaterialSymbols.Rounded.Refresh to MR.strings.action_retry
-            extension is Extension.Available && extension.libVersion !in ExtensionLoader.SUPPORTED_LIB_VERSIONS -> {
-                MaterialSymbols.Rounded.Info to MR.strings.ext_unsupported
-            }
-            extension is Extension.Available -> MaterialSymbols.Rounded.Download to MR.strings.ext_install
-            extension is Extension.Installed && extension.hasUpdate -> {
-                MaterialSymbols.Rounded.Download to MR.strings.ext_update
-            }
-            else -> null
-        }
-        action?.let { (icon, label) ->
-            IconButton(onClick = { onClickItemAction(extension) }) {
-                Icon(imageVector = icon, contentDescription = stringResource(label))
-            }
         }
     }
 }
@@ -532,19 +413,7 @@ private fun ExtensionHeader(
     modifier: Modifier = Modifier,
     action: @Composable RowScope.() -> Unit = {},
 ) {
-    Row(
-        modifier = modifier.padding(horizontal = MaterialTheme.padding.medium),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = text,
-            modifier = Modifier
-                .padding(vertical = 8.dp)
-                .weight(1f),
-            style = MaterialTheme.typography.header,
-        )
-        action()
-    }
+    GroupHeader(text = text, modifier = modifier, action = action)
 }
 
 /**
