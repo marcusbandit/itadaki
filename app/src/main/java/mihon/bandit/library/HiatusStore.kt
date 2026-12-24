@@ -3,6 +3,8 @@ package mihon.bandit.library
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.tachiyomi.data.backup.models.BackupPreference
+import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
@@ -30,9 +32,7 @@ class HiatusStore(
         key = KEY,
         defaultValue = emptyMap(),
         serializer = { json.encodeToString(it) },
-        deserializer = { value ->
-            runCatching { json.decodeFromString<Map<String, HiatusRecord>>(value) }.getOrDefault(emptyMap())
-        },
+        deserializer = ::decode,
     )
 
     /** Where the records were kept by manga id, as app state that backups leave out, before they moved. */
@@ -70,6 +70,24 @@ class HiatusStore(
             .filter { it.isSet(MangaUpdate::favoriteAt) && it.favoriteAt == null }
             .mapNotNullTo(HashSet()) { update -> getManga.await(update.id)?.let(::seriesKey) }
         if (removedKeys.isNotEmpty()) update { it - removedKeys }
+    }
+
+    /**
+     * Adds the records among the restored [preferences] to the current ones and returns the other preferences. A
+     * restore would otherwise replace them, losing the marks made since the backup. The current records win.
+     */
+    suspend fun takeRestored(preferences: List<BackupPreference>): List<BackupPreference> {
+        val (restored, others) = preferences.partition { it.key == KEY }
+        val restoredRecords = restored
+            .mapNotNull { (it.value as? StringPreferenceValue)?.value }
+            .flatMap { value -> decode(value).entries }
+            .associate { it.toPair() }
+        if (restoredRecords.isNotEmpty()) update { current -> restoredRecords + current }
+        return others
+    }
+
+    private fun decode(value: String): Map<String, HiatusRecord> {
+        return runCatching { json.decodeFromString<Map<String, HiatusRecord>>(value) }.getOrDefault(emptyMap())
     }
 
     @Synchronized

@@ -1,5 +1,8 @@
 package mihon.bandit.library
 
+import eu.kanade.tachiyomi.data.backup.models.BackupPreference
+import eu.kanade.tachiyomi.data.backup.models.IntPreferenceValue
+import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.every
@@ -90,6 +93,24 @@ class HiatusStoreTest {
         store.onUpdate(listOf(MangaUpdate(2) { favoriteAt = Instant.fromEpochMilliseconds(1_800_000_000_000) }))
 
         store.get() shouldBe mapOf("10 /series/2" to FROM_SOURCE)
+    }
+
+    @Test
+    fun `a restore adds its records to the current ones`() = runTest {
+        records.set(mapOf("10 /series/1" to MARKED))
+        val restoredRecords = mapOf("10 /series/1" to FROM_SOURCE, "10 /series/2" to FROM_SOURCE)
+        val columns = BackupPreference("pref_library_columns_portrait_key", IntPreferenceValue(3))
+        val store = launch()
+
+        val others = store.takeRestored(
+            listOf(
+                BackupPreference(HiatusStore.KEY, StringPreferenceValue(Json.encodeToString(restoredRecords))),
+                columns,
+            ),
+        )
+
+        others shouldBe listOf(columns)
+        store.get() shouldBe mapOf("10 /series/1" to MARKED, "10 /series/2" to FROM_SOURCE)
     }
 
     @Test
