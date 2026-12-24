@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -109,6 +110,8 @@ internal fun SeriesHeader(
     doSearch: (query: String, global: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // A search would act on a series the page doesn't know yet, and some searches leave the page
+    val search: (String, Boolean) -> Unit = if (isLoaded) doSearch else { _, _ -> }
     Box(modifier = modifier.fillMaxWidth()) {
         SeriesBackdrop(manga = manga, modifier = Modifier.matchParentSize())
         Row(
@@ -121,24 +124,24 @@ internal fun SeriesHeader(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                SeriesTitle(title = manga.title, isLoaded = isLoaded, onSearch = { doSearch(it, true) })
+                SeriesTitle(title = manga.title, isLoaded = isLoaded, onSearch = { search(it, true) })
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
                     ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
                         // Until then they'd say unknown, and they keep their room so the title stays put
                         Column(
-                            modifier = Modifier.alpha(if (isLoaded) 1f else 0f),
+                            modifier = if (isLoaded) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             SeriesCreators(
                                 author = manga.author,
                                 artist = manga.artist,
-                                onSearch = { doSearch(it, true) },
+                                onSearch = { search(it, true) },
                             )
                             SeriesStatus(
                                 status = manga.status,
                                 sourceName = sourceName,
                                 isStubSource = isStubSource,
-                                onSourceClick = { doSearch(source.query(), false) },
+                                onSourceClick = { search(source.query(), false) },
                             )
                         }
                     }
