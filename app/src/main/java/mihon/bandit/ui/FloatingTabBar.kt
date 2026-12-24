@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,6 +37,7 @@ import tachiyomi.presentation.core.components.material.LocalFloatingBarInsets
 
 private val BarHeight = 64.dp
 private val BarMargin = 12.dp
+private val OtherTabsMinWidth = 200.dp
 private val BarInsets = WindowInsets(bottom = BarHeight + BarMargin + BarMargin)
 
 /** Lays [bar] over the bottom of [content], whose scaffolds keep room for it even while it isn't visible. */
@@ -57,8 +61,11 @@ internal fun FloatingTabBarLayout(
         ) {
             Surface(
                 modifier = Modifier
+                    // Takes the taps that just miss the bar, so they don't open what lies behind it
+                    .pointerInput(Unit) {}
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(BarMargin)
+                    .fillMaxWidth()
                     .height(BarHeight),
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -91,8 +98,7 @@ internal fun RowScope.FloatingTabBarItem(
         MaterialTheme.colorScheme.surfaceContainerHighest
     }
     Surface(
-        // Takes the room the other tabs leave, so a long title is cut off instead of the last tab
-        modifier = if (selected) Modifier.weight(1f, fill = false) else Modifier,
+        modifier = if (selected) Modifier.leaveRoomForOtherTabs() else Modifier.weight(1f),
         shape = CircleShape,
         color = containerColor,
         contentColor = if (selected) contentColorFor(containerColor) else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -120,4 +126,11 @@ internal fun RowScope.FloatingTabBarItem(
             }
         }
     }
+}
+
+/** Cuts off a long title of the selected tab, which the row measures first, instead of squeezing the other four. */
+private fun Modifier.leaveRoomForOtherTabs(): Modifier = layout { measurable, constraints ->
+    val maxWidth = (constraints.maxWidth - OtherTabsMinWidth.roundToPx()).coerceAtLeast(constraints.minWidth)
+    val placeable = measurable.measure(constraints.copy(maxWidth = maxWidth))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }

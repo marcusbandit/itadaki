@@ -61,8 +61,9 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
   scrolls away with the covers, and makes way for search results once you type.
 - Updates come in one card per day, with a series' new chapters in one row. The arrow lists them one by one. What you've
   read folds into one row at the end of its day, unless a filter is on.
-- On phones the tab bar floats over the page. A cover you tap grows into its series' page and shrinks back when you
-  leave. The page opens at once with the cover and title, and the rest fills in as it loads.
+- On phones the tab bar floats over the page, as wide as the screen, and taps that just miss it do nothing. A cover
+  you tap grows into its series' page and shrinks back when you leave. The page opens at once with the cover and title,
+  and the rest fills in as it loads.
 - Covers show their titles below them unless you pick another display mode, in the library and in sources.
 - Browse has the library's look: chips for its tabs and listings, and sources, extensions and the migration list in
   cards grouped by language or state. An extension's button shows its install progress and cancels it, an update is
