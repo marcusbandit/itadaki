@@ -55,10 +55,20 @@ class LibraryExport(
         encodeDefaults = true
     }
 
-    /** Writes a gzipped backup, as the app's own files are, to [sink] and closes it. */
+    /**
+     * Writes a gzipped backup, as the app's own files are, to [sink] and closes it. One that fails partway is left
+     * without the gzip trailer, so it reads as cut off rather than as a smaller backup.
+     */
     suspend fun writeBackup(sink: Sink) {
         hiatusStore.moveLegacyRecords()
-        sink.gzip().buffer().use { backupCreatorFactory.create(isAutoBackup = false).write(it, OPTIONS) }
+        val out = sink.gzip().buffer()
+        try {
+            backupCreatorFactory.create(isAutoBackup = false).write(out, OPTIONS)
+        } catch (e: Throwable) {
+            sink.close()
+            throw e
+        }
+        out.close()
     }
 
     /** Writes the JSON to [sink] one series at a time and closes it. */

@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupChapter
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
@@ -20,6 +21,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -40,6 +42,8 @@ import okio.buffer
 import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.source.service.SourceManager
+import java.io.EOFException
+import java.io.IOException
 
 class LibraryExportTest {
 
@@ -123,6 +127,19 @@ class LibraryExportTest {
         metadata.backupPreferences.map { it.key }.toSet() shouldBe SHARED_SETTINGS
         metadata.backupSourcePreferences.shouldBeEmpty()
         coVerify(exactly = 0) { val _ = sourceManager.getAll() }
+    }
+
+    @Test
+    fun `a backup that fails partway reads as cut off`() = runTest {
+        every { mangaBackupCreator.invoke(any(), any()) } returns flow {
+            emit(series)
+            throw IOException("The database went away")
+        }
+        val buffer = Buffer()
+
+        shouldThrow<IOException> { export.writeBackup(buffer) }
+
+        shouldThrow<EOFException> { GzipSource(buffer).buffer().readByteArray() }
     }
 
     @Test
