@@ -1,0 +1,51 @@
+{
+  "1001": {
+    "library_id": 2001,
+    "title": "The Lighthouse Cartographer",
+    "status": "CURRENT",
+    "progress": 12,
+    "chapters": null
+  },
+  "1002": {
+    "library_id": 2002,
+    "title": "Moss and Thunder",
+    "status": "CURRENT",
+    "progress": 41,
+    "chapters": null
+  },
+  "1003": {
+    "library_id": 2003,
+    "title": "Paper Lantern Detective",
+    "status": "PAUSED",
+    "progress": 7,
+    "chapters": null
+  },
+  "1004": {
+    "library_id": 2004,
+    "title": "Salt Road Couriers",
+    "status": "PLANNING",
+    "progress": 0,
+    "chapters": null
+  },
+  "1005": {
+    "library_id": 2005,
+    "title": "Midnight Tram to Nowhere",
+    "status": "COMPLETED",
+    "progress": 58,
+    "chapters": 58
+  },
+  "1006": {
+    "library_id": 2006,
+    "title": "Clockwork Orchard",
+    "status": "DROPPED",
+    "progress": 3,
+    "chapters": null
+  },
+  "1007": {
+    "library_id": 2007,
+    "title": "Seven Winters at the Inn",
+    "status": "REPEATING",
+    "progress": 20,
+    "chapters": 64
+  }
+}

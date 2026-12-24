@@ -42,6 +42,8 @@ android {
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
+        buildConfigField("String", "ANILIST_API_URL", "\"https://graphql.anilist.co\"")
+        buildConfigField("String", "ANILIST_LOGIN_URL", "\"https://anilist.co/api/v2/oauth/authorize\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -72,6 +74,10 @@ android {
         val debug = getByName("debug") {
             applicationIdSuffix = ".dev"
             isPseudoLocalesEnabled = true
+
+            // tools/demo-anilist, so that a debug build can't change a real list
+            buildConfigField("String", "ANILIST_API_URL", "\"http://localhost:8961/\"")
+            buildConfigField("String", "ANILIST_LOGIN_URL", "\"http://localhost:8961/login\"")
         }
         val release = getByName("release") {
             isMinifyEnabled = true

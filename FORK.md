@@ -94,6 +94,19 @@ The release workflow needs:
 Every release must be signed with the same key, or updates stop installing over the app. Keep a copy of the keystore
 somewhere safe outside the repo; GitHub can't hand a secret back.
 
+## Testing tracking
+
+Debug builds never reach AniList. They talk to `tools/demo-anilist`, a stand-in that runs on the computer the phone or
+emulator is connected to:
+
+```bash
+python3 tools/demo-anilist/server.py
+adb reverse tcp:8961 tcp:8961
+```
+
+Log in to AniList in the app as usual. `--backup` fills the list from an app backup instead of the invented one, and
+`--state` keeps it in a file. The top of the script says how to change it from outside the app.
+
 ## Moving from Mihon Bandit
 
 Mihon Bandit (`app.mihon.bandit`) is a separate app. Android installs Itadaki next to it, with an empty library. To

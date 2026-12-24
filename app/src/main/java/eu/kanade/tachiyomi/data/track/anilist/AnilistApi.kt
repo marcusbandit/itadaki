@@ -5,6 +5,7 @@ import androidx.core.net.toUri
 import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.Optional
 import com.apollographql.apollo.network.okHttpClient
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALUser
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
@@ -41,7 +42,7 @@ class AnilistApi(
 
     private val graphQlClient by lazy {
         ApolloClient.Builder()
-            .serverUrl("https://graphql.anilist.co")
+            .serverUrl(BuildConfig.ANILIST_API_URL)
             .okHttpClient(authClient)
             .dispatcher(Dispatchers.IO)
             // required to log the error body in dataOrElse, which also properly closes it
@@ -202,7 +203,7 @@ class AnilistApi(
     companion object {
         private const val CLIENT_ID = "16329"
 
-        fun authUrl(): Uri = "https://anilist.co/api/v2/oauth/authorize".toUri().buildUpon()
+        fun authUrl(): Uri = BuildConfig.ANILIST_LOGIN_URL.toUri().buildUpon()
             .appendQueryParameter("client_id", CLIENT_ID)
             .appendQueryParameter("response_type", "token")
             .build()
