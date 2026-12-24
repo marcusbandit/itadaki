@@ -180,7 +180,9 @@ class UpdatesViewModel(
                 )
                     .distinctUntilChanged()
                     // A chapter is read when one of its versions is, and those can be older than the list
-                    .map { updates -> Triple(updates, getChapterVersions.awaitForUpdates(after), it.filterUnread) }
+                    .combine(getChapterVersions.subscribeForUpdates(after)) { updates, versions ->
+                        Triple(updates, versions, it.filterUnread)
+                    }
             },
         downloadCache.changes.pausedWhileUnsubscribed(),
         downloadManager.queueState.pausedWhileUnsubscribed(),

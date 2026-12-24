@@ -5,7 +5,10 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import tachiyomi.data.Database
+import tachiyomi.data.subscribeToList
 import tachiyomi.domain.chapter.model.toChapterNumber
 import kotlin.time.Instant
 
@@ -23,11 +26,11 @@ class ChapterVersionRepositoryImpl(
         )
     }
 
-    override suspend fun getVersionsOfUpdates(after: Instant): VersionCandidates {
-        return VersionCandidates(
-            versions = database.chapterVersionsQueries.versionsOfUpdates(after, ::mapVersion).awaitAsList(),
-            between = database.chapterVersionsQueries.updatesBetween(after, ::mapListedEntry).awaitAsList(),
-        )
+    override fun subscribeVersionsOfUpdates(after: Instant): Flow<VersionCandidates> {
+        val queries = database.chapterVersionsQueries
+        return queries.versionsOfUpdates(after, ::mapVersion).subscribeToList().map { versions ->
+            VersionCandidates(versions, between = queries.updatesBetween(after, ::mapListedEntry).awaitAsList())
+        }
     }
 
     private fun mapListedEntry(mangaId: Long, remoteNumber: String?, remoteOrder: Long): ListedEntry {
