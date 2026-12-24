@@ -536,7 +536,7 @@ class LibraryViewModel(
         val mangas = selectedManga
         appScope.launch {
             mangas.forEach { manga ->
-                val chapters = getNextChapters.await(manga.id)
+                val chapters = getNextChapters.await(manga.id, isDownloaded = isQueuedOrDownloaded(manga))
                     .filterNotQueuedOrDownloaded(manga)
                     .let { if (amount != null) it.take(amount) else it }
 
@@ -550,9 +550,25 @@ class LibraryViewModel(
         appScope.launch {
             mangas.forEach { manga ->
                 val chapters = getBookmarkedChaptersByMangaId.await(manga.id)
+                    .oneVersionEach(isDownloaded = isQueuedOrDownloaded(manga))
                     .filterNotQueuedOrDownloaded(manga)
                 downloadManager.downloadChapters(manga, chapters)
             }
+        }
+    }
+
+    // A chapter with a version downloaded or queued is represented by that one, which is then left out
+    private fun isQueuedOrDownloaded(manga: Manga): (Chapter) -> Boolean {
+        val queuedDownloads = downloadManager.getQueuedDownloadsByChapterId()
+        return { chapter ->
+            chapter.id in queuedDownloads ||
+                downloadManager.isChapterDownloaded(
+                    chapter.name,
+                    chapter.scanlator,
+                    chapter.url,
+                    manga.title,
+                    manga.source,
+                )
         }
     }
 
