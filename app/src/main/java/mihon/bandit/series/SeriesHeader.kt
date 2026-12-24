@@ -1,6 +1,7 @@
 package mihon.bandit.series
 
 import android.graphics.Bitmap
+import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +33,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.scale
 import coil3.Image
+import coil3.asImage
 import coil3.compose.AsyncImage
 import coil3.imageLoader
 import coil3.memory.MemoryCache
@@ -146,6 +148,8 @@ private fun SeriesCover(manga: Manga, baseWidth: Dp, onClick: () -> Unit) {
         ImageRequest.Builder(context)
             .data(manga)
             .placeholderMemoryCacheKey(shownKey ?: cacheKey?.let { MemoryCache.Key(it) })
+            // Shown only when the key above finds nothing. AsyncImage's placeholder would replace the cached cover
+            .placeholder(ColorDrawable(CoverPlaceholderColor.toArgb()).asImage())
             .crossfade(true)
             .build()
     }
@@ -153,7 +157,6 @@ private fun SeriesCover(manga: Manga, baseWidth: Dp, onClick: () -> Unit) {
     AsyncImage(
         model = request,
         contentDescription = stringResource(MR.strings.manga_cover),
-        placeholder = ColorPainter(CoverPlaceholderColor),
         error = rememberResourceBitmapPainter(id = R.drawable.cover_error),
         onSuccess = { state ->
             state.result.image.aspect()?.let { aspect = it }
