@@ -87,8 +87,8 @@ somewhere safe outside the repo; GitHub can't hand a secret back.
 
 ## Moving from Mihon Bandit
 
-Releases up to v0.21.3-bandit.8 were a separate app, Mihon Bandit (`app.mihon.bandit`). Android installs Itadaki next to
-it, with an empty library. To move:
+Mihon Bandit (`app.mihon.bandit`) is a separate app. Android installs Itadaki next to it, with an empty library. To
+move:
 
 1. In Mihon Bandit, write down the series you marked as on hiatus yourself. Then create a backup in More > Data and
    storage, with sensitive settings included to stay logged in to trackers.
