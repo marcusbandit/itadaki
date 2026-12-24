@@ -10,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -26,14 +27,11 @@ import com.materialkolor.toColorScheme
 import eu.kanade.presentation.theme.colorscheme.BaseColorScheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import mihon.app.di.appGraph
 import mihon.bandit.ui.LocalAppBarButtonColor
 import tachiyomi.domain.manga.model.MangaCover
-import kotlin.time.Duration.Companion.seconds
 
 private const val SEED_IMAGE_SIZE = 128
-private val SeedWait = 1.seconds
 
 /** The colour each cover was last seen to have, so a page opened again has its colours from the first frame. */
 private val seeds = LruCache</* Manga */ Long, CoverSeed>(200)
@@ -53,15 +51,31 @@ private class CoverColorScheme(private val seed: Color) : BaseColorScheme() {
         .toColorScheme(isAmoled = false)
 }
 
-/** Gives [content] colours made from [cover], and the app's own until they're known or when the cover has none. */
+/**
+ * Gives [content] colours made from [cover], and the app's own until they're known or when the cover has none.
+ * [onColor] hears the cover's colour once it's known.
+ */
 @Composable
-internal fun CoverTheme(mangaId: Long, cover: MangaCover?, content: @Composable () -> Unit) {
+internal fun CoverTheme(
+    mangaId: Long,
+    cover: MangaCover?,
+    onColor: (Color) -> Unit = {},
+    content: @Composable () -> Unit,
+) {
     val context = LocalContext.current
+    val currentOnColor by rememberUpdatedState(onColor)
     val seed by produceState(initialValue = seeds[mangaId]?.color, mangaId, cover) {
         val known = seeds[mangaId]
         value = known?.color
-        if (cover == null || known?.cover == cover) return@produceState
-        value = context.loadSeed(cover)?.also { seeds.put(mangaId, CoverSeed(cover, it)) }
+        if (cover == null) return@produceState
+        if (known?.cover == cover) {
+            currentOnColor(known.color)
+            return@produceState
+        }
+        value = context.loadSeed(cover)?.also {
+            seeds.put(mangaId, CoverSeed(cover, it))
+            currentOnColor(it)
+        }
     }
     val isDark = isSystemInDarkTheme()
     val isAmoled = remember { context.appGraph.uiPreferences.themeDarkAmoled.get() }
@@ -78,22 +92,9 @@ internal fun CoverTheme(mangaId: Long, cover: MangaCover?, content: @Composable 
     MaterialExpressiveTheme(colorScheme = coverColorScheme ?: MaterialTheme.colorScheme, content = content)
 }
 
-/**
- * Whether the colours of [cover] are known, so what shows them can wait rather than change colour once it's on
- * screen. A cover that takes too long to load doesn't hold anything up.
- */
-@Composable
-internal fun rememberCoverColorsKnown(mangaId: Long, cover: MangaCover?): Boolean {
-    val context = LocalContext.current
-    val isKnown = cover == null || seeds[mangaId]?.cover == cover
-    return produceState(initialValue = isKnown, mangaId, cover) {
-        if (cover == null || seeds[mangaId]?.cover == cover) {
-            value = true
-            return@produceState
-        }
-        withTimeoutOrNull(SeedWait) { context.loadSeed(cover) }?.let { seeds.put(mangaId, CoverSeed(cover, it)) }
-        value = true
-    }.value
+/** Lets [CoverTheme] give [cover] its [color] from the first frame, such as one kept from an earlier start. */
+internal fun knowCoverColor(mangaId: Long, cover: MangaCover, color: Color) {
+    if (seeds[mangaId]?.cover != cover) seeds.put(mangaId, CoverSeed(cover, color))
 }
 
 /** The colours of a series' page, with its app bar's buttons standing on the cover. */

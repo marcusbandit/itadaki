@@ -1,5 +1,6 @@
 package mihon.bandit.library
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,6 +22,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -47,16 +51,21 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import mihon.bandit.series.CoverTheme
 import mihon.bandit.series.chapterNumberLabel
-import mihon.bandit.series.rememberCoverColorsKnown
+import mihon.bandit.series.knowCoverColor
 import mihon.bandit.ui.coverOrigin
 import mihon.bandit.ui.rememberCoverOpener
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
+import tachiyomi.core.common.preference.Preference
+import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.service.getChapterSort
 import tachiyomi.domain.history.interactor.GetHistory
@@ -73,17 +82,12 @@ private val CoverCorner = 16.dp
 @Immutable
 data class ContinueReading(val manga: Manga, val chapter: Chapter, val readCount: Int, val chapterCount: Int)
 
-/**
- * Whether it's still unknown if there is a card, or what colours it has, which the library waits for rather than
- * moving its covers or changing the card's colours once it's on screen.
- */
+/** Whether it's still unknown if there is a card, which the library waits for rather than moving its covers. */
 @Composable
 internal fun isContinueReadingLoading(): Boolean {
     val viewModel = metroViewModel<ContinueReadingViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val manga = state.continueReading?.manga
-    val areColorsKnown = rememberCoverColorsKnown(manga?.id ?: -1L, manga?.asMangaCover())
-    return state.isLoading || !areColorsKnown
+    return state.isLoading
 }
 
 /** The chapter to go on with after [lastChapterId]: that one until it's finished, then the first unread one after it. */
@@ -110,6 +114,7 @@ internal fun continueReadingCard(wanted: Boolean, enabled: Boolean): (@Composabl
         ContinueReadingCard(
             continueReading = continueReading,
             enabled = enabled,
+            onColor = { viewModel.keepColor(manga, it) },
             onClick = {
                 openCover()
                 navigator.push(MangaRoute(mangaId))
@@ -135,73 +140,117 @@ private val WideWindowCardWidth = 328.dp
 private fun ContinueReadingCard(
     continueReading: ContinueReading,
     enabled: Boolean,
+    onColor: (Color) -> Unit,
     onClick: () -> Unit,
     onContinueClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val manga = continueReading.manga
+    CoverTheme(manga.id, manga.asMangaCover(), onColor) {
+        FadingColors {
+            ContinueReadingCardContent(
+                continueReading = continueReading,
+                enabled = enabled,
+                onClick = onClick,
+                onContinueClick = onContinueClick,
+                modifier = modifier,
+            )
+        }
+    }
+}
+
+/** Fades to new colours, such as the cover's once they're known, rather than switching at once. */
+@Composable
+private fun FadingColors(content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val spec = MaterialTheme.motionScheme.slowEffectsSpec<Color>()
+    val primary by animateColorAsState(colors.primary, spec)
+    val onPrimary by animateColorAsState(colors.onPrimary, spec)
+    val secondaryContainer by animateColorAsState(colors.secondaryContainer, spec)
+    val surfaceContainerHigh by animateColorAsState(colors.surfaceContainerHigh, spec)
+    val onSurface by animateColorAsState(colors.onSurface, spec)
+    val onSurfaceVariant by animateColorAsState(colors.onSurfaceVariant, spec)
+    // Only the colours the card uses
+    val fadingColors = colors.copy(
+        primary = primary,
+        onPrimary = onPrimary,
+        secondaryContainer = secondaryContainer,
+        surfaceContainerHigh = surfaceContainerHigh,
+        onSurface = onSurface,
+        onSurfaceVariant = onSurfaceVariant,
+    )
+    MaterialExpressiveTheme(colorScheme = fadingColors, content = content)
+}
+
+@Composable
+private fun ContinueReadingCardContent(
+    continueReading: ContinueReading,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    onContinueClick: () -> Unit,
+    modifier: Modifier,
+) {
+    val manga = continueReading.manga
     val chapter = continueReading.chapter
-    CoverTheme(manga.id, manga.asMangaCover()) {
-        Surface(
-            modifier = modifier,
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(
+            modifier = Modifier
+                .clickable(enabled = enabled, onClick = onClick)
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
+            MangaCover.Book(
                 modifier = Modifier
-                    .clickable(enabled = enabled, onClick = onClick)
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MangaCover.Book(
-                    modifier = Modifier
-                        .size(width = 64.dp, height = 96.dp)
-                        .coverOrigin(manga.id),
-                    data = manga.asMangaCover(),
-                    shape = RoundedCornerShape(CoverCorner),
+                    .size(width = 64.dp, height = 96.dp)
+                    .coverOrigin(manga.id),
+                data = manga.asMangaCover(),
+                shape = RoundedCornerShape(CoverCorner),
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = manga.title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = manga.title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = listOfNotNull(
-                            chapterNumberLabel(chapter.chapterNumber)
-                                ?.let { stringResource(MR.strings.display_mode_chapter, it) }
-                                ?: chapter.name,
-                            chapter.lastPageRead.takeIf { it > 0 }
-                                ?.let { stringResource(MR.strings.chapter_progress, it + 1) },
-                        ).joinToString(" • "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    LinearWavyProgressIndicator(
-                        progress = { continueReading.readCount.toFloat() / continueReading.chapterCount },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp),
-                        // Standing still, since nothing is loading
-                        waveSpeed = 0.dp,
-                    )
-                }
-                FilledIconButton(
-                    onClick = onContinueClick,
-                    enabled = enabled,
-                    modifier = Modifier.size(60.dp),
-                    shape = RoundedCornerShape(20.dp),
-                ) {
-                    Icon(
-                        imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
-                        contentDescription = stringResource(MR.strings.action_resume),
-                        modifier = Modifier.size(30.dp),
-                    )
-                }
+                Text(
+                    text = listOfNotNull(
+                        chapterNumberLabel(chapter.chapterNumber)
+                            ?.let { stringResource(MR.strings.display_mode_chapter, it) }
+                            ?: chapter.name,
+                        chapter.lastPageRead.takeIf { it > 0 }
+                            ?.let { stringResource(MR.strings.chapter_progress, it + 1) },
+                    ).joinToString(" • "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                LinearWavyProgressIndicator(
+                    progress = { continueReading.readCount.toFloat() / continueReading.chapterCount },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    // Standing still, since nothing is loading
+                    waveSpeed = 0.dp,
+                )
+            }
+            FilledIconButton(
+                onClick = onContinueClick,
+                enabled = enabled,
+                modifier = Modifier.size(60.dp),
+                shape = RoundedCornerShape(20.dp),
+            ) {
+                Icon(
+                    imageVector = MaterialSymbols.RoundedFilled.PlayArrow,
+                    contentDescription = stringResource(MR.strings.action_resume),
+                    modifier = Modifier.size(30.dp),
+                )
             }
         }
     }
@@ -213,7 +262,17 @@ private fun ContinueReadingCard(
 class ContinueReadingViewModel(
     getHistory: GetHistory,
     getMangaWithChapters: GetMangaWithChapters,
+    preferenceStore: PreferenceStore,
+    private val json: Json,
 ) : ViewModel() {
+
+    /** The colour of the card's cover, kept so the card has it from the first frame of the next start. */
+    private val keptColor: Preference<KeptColor?> = preferenceStore.getObjectFromString(
+        key = Preference.appStateKey("bandit_continue_reading_color"),
+        defaultValue = null,
+        serializer = { json.encodeToString(it) },
+        deserializer = { runCatching { json.decodeFromString<KeptColor?>(it) }.getOrNull() },
+    )
 
     val state: StateFlow<ContinueReadingState> = getHistory.subscribe(query = "")
         .map { history -> history.firstOrNull()?.let { it.mangaId to it.chapterId } }
@@ -231,6 +290,7 @@ class ContinueReadingViewModel(
                 )
             }
         }
+        .onEach { continueReading -> continueReading?.manga?.let(::useKeptColor) }
         .map { ContinueReadingState(isLoading = false, continueReading = it) }
         .flowOn(Dispatchers.Default)
         .stateIn(
@@ -238,7 +298,28 @@ class ContinueReadingViewModel(
             SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds),
             ContinueReadingState(isLoading = true, continueReading = null),
         )
+
+    fun keepColor(manga: Manga, color: Color) {
+        val kept = KeptColor(
+            mangaId = manga.id,
+            coverUrl = manga.thumbnailUrl,
+            coverLastModified = manga.coverLastModified?.toEpochMilliseconds(),
+            argb = color.toArgb(),
+        )
+        if (keptColor.get() != kept) keptColor.set(kept)
+    }
+
+    private fun useKeptColor(manga: Manga) {
+        val kept = keptColor.get() ?: return
+        val isSameCover = kept.mangaId == manga.id &&
+            kept.coverUrl == manga.thumbnailUrl &&
+            kept.coverLastModified == manga.coverLastModified?.toEpochMilliseconds()
+        if (isSameCover) knowCoverColor(manga.id, manga.asMangaCover(), Color(kept.argb))
+    }
 }
+
+@Serializable
+private data class KeptColor(val mangaId: Long, val coverUrl: String?, val coverLastModified: Long?, val argb: Int)
 
 @Immutable
 data class ContinueReadingState(val isLoading: Boolean, val continueReading: ContinueReading?)
