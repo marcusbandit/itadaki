@@ -31,6 +31,21 @@ class ChapterVersionRepositoryImpl(
         return VersionCandidates(versions, between)
     }
 
+    override suspend fun getLibraryFingerprints(): Map<Long, SeriesFingerprint> {
+        return database.chapterVersionsQueries
+            .libraryFingerprints { mangaId, lastUpdate, chapters, readMix, listMix, excluded ->
+                mangaId to SeriesFingerprint(
+                    chapters = chapters,
+                    readMix = readMix,
+                    listMix = listMix,
+                    lastUpdate = lastUpdate?.toEpochMilliseconds() ?: 0,
+                    excluded = excluded.hashCode(),
+                )
+            }
+            .awaitAsList()
+            .toMap()
+    }
+
     override fun subscribeVersionsOfUpdates(after: Instant): Flow<VersionCandidates> {
         val queries = database.chapterVersionsQueries
         return queries.versionsOfUpdates(after, ::mapVersion).subscribeToList().map { versions ->

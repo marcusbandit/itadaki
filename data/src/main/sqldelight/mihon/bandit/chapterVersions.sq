@@ -1,7 +1,7 @@
--- Chapters of the given library series that share a whole number with another, the only ones that can be versions of
--- one chapter. A part like 10a goes with 10 there, so every chapter the app takes as 10.1 is in the same set. They leave
--- out the chapters libraryView leaves out, so its counts can be corrected with them. The chapter table has no index on
--- numbers, so the sets are counted in one pass.
+-- Chapters of the given library series that share a whole number with another, the only ones that can be versions
+-- of one chapter. A part like 10a goes with 10 there, so every chapter the app takes as 10.1 is in the same set. They
+-- leave out the chapters libraryView leaves out, so its counts can be corrected with them. The chapter table has no
+-- index on numbers, so the sets are counted in one pass.
 libraryVersions:
 SELECT
     V.id, V.manga_id, V.remote_number, V.remote_volume, V.remote_language, V.remote_scanlators, V.remote_order,
@@ -134,3 +134,26 @@ Apart AS (
 SELECT DISTINCT L.manga_id, L.remote_number, L.remote_order
 FROM Listed L
 JOIN Apart A ON A.manga_id = L.manga_id AND L.remote_order > A.first_order AND L.remote_order < A.last_order;
+
+-- One row per library series that changes whenever its version counts can: when chapters come or go, change number or
+-- order, or are read or unread, and when its excluded scanlators change. A source changing scanlators, volumes or
+-- languages moves the last update. Sums of integers keep it to a fraction of libraryView's cost.
+libraryFingerprints:
+SELECT
+    M.id,
+    M.state_chapter_last_update,
+    count(C.id) AS chapters,
+    CAST(coalesce(sum(C.user_read * (C.id * 2654435761 % 4294967296)), 0) AS INTEGER) AS read_mix,
+    CAST(coalesce(sum((
+        C.id * 3266489917
+        + C.remote_order % 4294967296 * 668265263
+        + coalesce(CAST(CAST(C.remote_number AS REAL) * 1000 AS INTEGER) % 4294967296, -1) * 374761393
+    ) % 4294967296), 0) AS INTEGER) AS list_mix,
+    coalesce(
+        (SELECT group_concat(X.scanlator, char(31)) FROM excluded_scanlator X WHERE X.manga_id = M.id),
+        ''
+    ) AS excluded
+FROM manga M
+LEFT JOIN chapter C ON C.manga_id = M.id
+WHERE M.user_favorite_at IS NOT NULL
+GROUP BY M.id;
