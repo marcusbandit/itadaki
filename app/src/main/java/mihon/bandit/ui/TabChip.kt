@@ -1,5 +1,6 @@
 package mihon.bandit.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -28,7 +29,8 @@ internal fun TabChip(
         selected = selected,
         onClick = onClick,
         label = label,
-        modifier = modifier,
+        // The check widens the chip, which would push the chips after it aside in one jump
+        modifier = modifier.animateContentSize(MaterialTheme.motionScheme.fastSpatialSpec()),
         leadingIcon = leadingIcon?.let {
             {
                 Icon(
