@@ -36,6 +36,7 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import mihon.core.navigation.MangaRoute
 
 private const val OPEN_FADE_MILLIS = 120
+private const val OPEN_MOVE_MILLIS = 400
 private const val CLOSE_FADE_MILLIS = 250
 
 private const val MANGA_ID_KEY = "coverPageMangaId"
@@ -148,9 +149,10 @@ internal fun <T : Any> rememberCoverTransitionNavEntryDecorator(covers: CoverTra
     }
 }
 
-/** Fades the series page in over the screen it was opened from, which stays until the page covers it. */
+/** Fades the series page in over the screen it was opened from, which stays until the cover has grown into place. */
 internal fun coverOpen(): ContentTransform {
-    return fadeIn(tween(OPEN_FADE_MILLIS)) togetherWith fadeOut(snap(delayMillis = OPEN_FADE_MILLIS))
+    // The cover moves only while the transition runs, which the fade alone would end before the cover has moved
+    return fadeIn(tween(OPEN_FADE_MILLIS)) togetherWith fadeOut(snap(delayMillis = OPEN_MOVE_MILLIS))
 }
 
 /** Fades the series page away from the screen it was opened from while the cover shrinks back. */
