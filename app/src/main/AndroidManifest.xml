@@ -245,6 +245,12 @@
         </provider>
 
         <provider
+            android:name="mihon.bandit.export.ExportProvider"
+            android:authorities="${applicationId}.export"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
+        <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"
             android:enabled="true"

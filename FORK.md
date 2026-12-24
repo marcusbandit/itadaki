@@ -108,6 +108,21 @@ adb reverse tcp:8961 tcp:8961
 Log in to AniList in the app as usual. `--backup` fills the list from an app backup instead of the invented one, and
 `--state` keeps it in a file. The top of the script says how to change it from outside the app.
 
+## Exporting over adb
+
+With the phone connected to a computer, these copy the library to it, with the app closed and nothing left on the
+phone:
+
+```bash
+adb exec-out content read --uri content://com.marcusrosado.itadaki.export/library.tachibk > library.tachibk
+adb exec-out content read --uri content://com.marcusrosado.itadaki.export/library.json > library.json
+```
+
+The first is a backup that Itadaki and Mihon can restore. The second holds the same in JSON, with each series' Hiatus,
+Hidden and picked status under `itadaki`. Neither holds tracker logins, other private settings or source settings,
+where extensions keep their logins, so trackers need logging in to again after a restore. Other apps on the phone can't
+read either. Debug builds answer at `com.marcusrosado.itadaki.dev.export`.
+
 ## Moving from Mihon Bandit
 
 Mihon Bandit (`app.mihon.bandit`) is a separate app. Android installs Itadaki next to it, with an empty library. To

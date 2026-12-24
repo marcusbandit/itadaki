@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
+import okio.BufferedSink
 import okio.buffer
 import okio.gzip
 import okio.sink
@@ -85,35 +86,12 @@ class BackupCreator(
                 throw IllegalStateException(context.stringResource(MR.strings.create_backup_file_error))
             }
 
-            val nonFavoriteManga = if (options.readEntries) mangaRepository.getReadMangaNotInLibrary() else emptyList()
-            val backupManga = backupMangas(getFavorites.await() + nonFavoriteManga, options)
-
             file.openOutputStream()
                 .also {
                     // Force overwrite old file
                     (it as? FileOutputStream)?.channel?.truncate(0)
                 }
-                .sink().gzip().buffer().use {
-                    val writer = BackupWriter(it, parser)
-                    val sourceIds = mutableSetOf<Long>()
-                    backupManga.collect { manga ->
-                        writer.writeEntry(manga)
-                        sourceIds += manga.source
-                    }
-                    writer.writeMetadata(
-                        Backup(
-                            backupManga = emptyList(),
-                            backupCategories = backupCategories(options),
-                            backupSources = backupSources(sourceIds),
-                            backupPreferences = backupAppPreferences(options),
-                            backupExtensionStores = backupExtensionStores(options),
-                            backupSourcePreferences = backupSourcePreferences(options),
-                        ),
-                    )
-                    if (writer.isEmpty) {
-                        throw IllegalStateException(context.stringResource(MR.strings.empty_backup_error))
-                    }
-                }
+                .sink().gzip().buffer().use { write(it, options) }
             val fileUri = file.uri
 
             // Make sure it's a valid backup file
@@ -129,6 +107,37 @@ class BackupCreator(
             file?.delete()
             throw e
         }
+    }
+
+    /** Writes the backup to [sink] as the file holds it once unzipped. */
+    suspend fun write(sink: BufferedSink, options: BackupOptions) {
+        val writer = BackupWriter(sink, parser)
+        val metadata = create(options) { writer.writeEntry(it) }
+        writer.writeMetadata(metadata)
+        if (writer.isEmpty) {
+            throw IllegalStateException(context.stringResource(MR.strings.empty_backup_error))
+        }
+    }
+
+    /**
+     * Hands each entry to [onEntry] as it's made, so they're never all held at once, and returns everything else as a
+     * [Backup] without entries.
+     */
+    suspend fun create(options: BackupOptions, onEntry: suspend (BackupManga) -> Unit): Backup {
+        val nonFavoriteManga = if (options.readEntries) mangaRepository.getReadMangaNotInLibrary() else emptyList()
+        val sourceIds = mutableSetOf<Long>()
+        backupMangas(getFavorites.await() + nonFavoriteManga, options).collect { manga ->
+            onEntry(manga)
+            sourceIds += manga.source
+        }
+        return Backup(
+            backupManga = emptyList(),
+            backupCategories = backupCategories(options),
+            backupSources = backupSources(sourceIds),
+            backupPreferences = backupAppPreferences(options),
+            backupExtensionStores = backupExtensionStores(options),
+            backupSourcePreferences = backupSourcePreferences(options),
+        )
     }
 
     private suspend fun backupCategories(options: BackupOptions): List<BackupCategory> {

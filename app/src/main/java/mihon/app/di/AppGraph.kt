@@ -39,6 +39,7 @@ import eu.kanade.tachiyomi.ui.setting.track.BaseOAuthLoginActivity
 import eu.kanade.tachiyomi.util.CrashLogUtil
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
+import mihon.bandit.export.LibraryExport
 import mihon.core.metro.IsDebugBuild
 import mihon.data.cache.ChapterCache
 import mihon.domain.extension.interactor.GetExtensionStoreCountAsFlow
@@ -109,6 +110,8 @@ interface AppGraph : ViewModelGraph {
     val json: Json
     val protoBuf: ProtoBuf
     val xml: XML
+
+    val libraryExport: LibraryExport
     val networkHelper: NetworkHelper
     val javaScriptEngine: JavaScriptEngine
 
