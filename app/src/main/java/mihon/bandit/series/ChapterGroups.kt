@@ -56,13 +56,21 @@ internal val ChapterList.Item.isNoneQueuedOrDownloaded: Boolean
     get() = versions.all { it.downloadState == Download.State.NOT_DOWNLOADED }
 
 /**
- * What downloading a selection queues: of a chapter, the version it shows, unless a version is downloaded or queued
- * already; a version picked on its own as it is.
+ * What downloading a selection queues: of a chapter, the version it shows, or the one that failed to download, unless a
+ * version is downloaded or on its way; a version picked on its own as it is.
  */
 internal fun List<ChapterList.Item>.toDownload(): List<ChapterList.Item> {
-    return filter { it.otherVersions.isEmpty() || it.isNoneQueuedOrDownloaded }
-        .map { it.copy(otherVersions = emptyList()) }
+    return mapNotNull { item ->
+        val version = when {
+            item.otherVersions.isEmpty() -> item
+            item.versions.any { it.downloadState in QueuedOrDownloaded } -> null
+            else -> item.versions.find { it.downloadState == Download.State.ERROR } ?: item
+        }
+        version?.copy(otherVersions = emptyList())
+    }
 }
+
+private val QueuedOrDownloaded = setOf(Download.State.QUEUE, Download.State.DOWNLOADING, Download.State.DOWNLOADED)
 
 /** Whether marking these unread would change anything. */
 internal val List<ChapterList.Item>.hasProgress: Boolean

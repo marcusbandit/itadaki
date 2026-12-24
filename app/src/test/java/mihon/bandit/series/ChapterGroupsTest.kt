@@ -9,6 +9,24 @@ import tachiyomi.domain.chapter.model.Chapter
 class ChapterGroupsTest {
 
     @Test
+    fun `a version that failed to download is tried again`() {
+        val harbor = item(1, "Harbor", Download.State.NOT_DOWNLOADED)
+        val vellum = item(2, "Vellum", Download.State.ERROR)
+
+        listOf(harbor.copy(otherVersions = listOf(vellum))).toDownload().map { it.id } shouldBe listOf(2L)
+    }
+
+    @Test
+    fun `a chapter with a version downloaded or on its way isn't downloaded again`() {
+        val harbor = item(1, "Harbor", Download.State.NOT_DOWNLOADED)
+        val queued = item(2, "Vellum", Download.State.QUEUE)
+        val downloaded = item(3, "Tidal", Download.State.DOWNLOADED)
+
+        listOf(harbor.copy(otherVersions = listOf(queued))).toDownload() shouldBe emptyList()
+        listOf(harbor.copy(otherVersions = listOf(downloaded))).toDownload() shouldBe emptyList()
+    }
+
+    @Test
     fun `a chapter downloaded in one version shows that version under the downloaded filter`() {
         val harbor = item(1, "Harbor", Download.State.NOT_DOWNLOADED, lastPageRead = 3)
         val vellum = item(2, "Vellum", Download.State.DOWNLOADED)
