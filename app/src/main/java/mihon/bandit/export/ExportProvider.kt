@@ -4,6 +4,7 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
+import android.os.Binder
 import android.os.ParcelFileDescriptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -18,9 +19,9 @@ import java.io.FileNotFoundException
 import java.io.IOException
 
 /**
- * Streams a [LibraryExport] through a pipe to whoever opens one of [Export]'s files, so adb can read the library with
- * the app closed and nothing is written to the device. The manifest lets only callers holding DUMP in, which adb's
- * shell has and other apps can't get.
+ * Streams a [LibraryExport] through a pipe to adb when it opens one of [Export]'s files, so it can read the library
+ * with the app closed and nothing is written to the device. The manifest lets only callers holding DUMP in, and since
+ * DUMP can be granted to apps over adb and privileged apps hold it, only adb's shell or root are let through here.
  */
 class ExportProvider : ContentProvider() {
 
@@ -35,6 +36,7 @@ class ExportProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        if (!isAdbCaller(Binder.getCallingUid())) throw SecurityException("Only adb can read $uri")
         if (mode != "r") throw FileNotFoundException("$uri can only be read")
         val export = exportOf(uri) ?: throw FileNotFoundException("$uri doesn't exist")
         val (readSide, writeSide) = ParcelFileDescriptor.createPipe()
