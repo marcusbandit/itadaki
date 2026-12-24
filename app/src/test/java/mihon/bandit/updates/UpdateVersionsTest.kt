@@ -7,6 +7,9 @@ import mihon.bandit.chapter.ChapterVersion
 import mihon.bandit.chapter.VersionCandidates
 import mihon.bandit.chapter.VersionKey
 import org.junit.jupiter.api.Test
+import tachiyomi.core.common.preference.TriState.DISABLED
+import tachiyomi.core.common.preference.TriState.ENABLED_IS
+import tachiyomi.core.common.preference.TriState.ENABLED_NOT
 import tachiyomi.domain.manga.model.MangaCover
 import tachiyomi.domain.updates.model.UpdatesWithRelations
 import kotlin.time.Duration.Companion.days
@@ -75,7 +78,59 @@ class UpdateVersionsTest {
             .map { it.update.chapterId } shouldBe listOf(3L, 4L, 2L)
     }
 
-    private fun version(id: Long, number: String, scanlator: String, order: Long = id, read: Boolean = false) =
+    @Test
+    fun `a chapter shows as downloaded when another version is`() {
+        val harbor = update(1, "Harbor", lastPageRead = 4)
+        val vellum = update(2, "Vellum", downloaded = true)
+        val versions = listOf(version(1, "60", "Harbor", lastPageRead = 4), version(2, "60", "Vellum"))
+        val downloadedOnly = updatesFilter(DISABLED, DISABLED, DISABLED, downloaded = ENABLED_IS)
+
+        val merged = listOf(harbor, vellum).mergeVersions(VersionCandidates(versions), downloadedOnly).single()
+
+        // The half read version leads, and the download of the other is the one to delete
+        merged.update.chapterId shouldBe 2
+        merged.downloadStateProvider() shouldBe Download.State.DOWNLOADED
+        merged.chapterIds shouldBe listOf(2L, 1L)
+
+        val all = listOf(harbor, vellum).mergeVersions(VersionCandidates(versions)).single()
+        all.update.chapterId shouldBe 1
+        all.downloadStateProvider() shouldBe Download.State.DOWNLOADED
+    }
+
+    @Test
+    fun `a chapter is unread again once every version is`() {
+        val vellum = update(2, "Vellum")
+        val read = listOf(version(1, "60", "Harbor", read = true), version(2, "60", "Vellum"))
+        val unread = listOf(version(1, "60", "Harbor"), version(2, "60", "Vellum"))
+        val unreadOnly = updatesFilter(unread = ENABLED_IS, DISABLED, DISABLED, DISABLED)
+
+        listOf(vellum).mergeVersions(VersionCandidates(read), unreadOnly) shouldBe emptyList()
+        listOf(vellum).mergeVersions(VersionCandidates(unread), unreadOnly).single().update.read shouldBe false
+    }
+
+    @Test
+    fun `filters go by all versions of a chapter`() {
+        val vellum = update(2, "Vellum")
+        val started = listOf(version(1, "60", "Harbor", lastPageRead = 3), version(2, "60", "Vellum"))
+        val bookmarked = listOf(version(1, "60", "Harbor", bookmark = true), version(2, "60", "Vellum"))
+        val startedOnly = updatesFilter(DISABLED, started = ENABLED_IS, DISABLED, DISABLED)
+        val notStarted = updatesFilter(DISABLED, started = ENABLED_NOT, DISABLED, DISABLED)
+        val notBookmarked = updatesFilter(DISABLED, DISABLED, bookmarked = ENABLED_NOT, DISABLED)
+
+        listOf(vellum).mergeVersions(VersionCandidates(started), startedOnly).size shouldBe 1
+        listOf(vellum).mergeVersions(VersionCandidates(started), notStarted) shouldBe emptyList()
+        listOf(vellum).mergeVersions(VersionCandidates(bookmarked), notBookmarked) shouldBe emptyList()
+    }
+
+    private fun version(
+        id: Long,
+        number: String,
+        scanlator: String,
+        order: Long = id,
+        read: Boolean = false,
+        bookmark: Boolean = false,
+        lastPageRead: Long = 0,
+    ) =
         ChapterVersion(
             mangaId = 1,
             key = VersionKey(
@@ -87,11 +142,17 @@ class UpdateVersionsTest {
                 id = id,
             ),
             read = read,
-            bookmark = false,
-            lastPageRead = 0,
+            bookmark = bookmark,
+            lastPageRead = lastPageRead,
         )
 
-    private fun update(id: Long, scanlator: String, dateFetch: Instant = today, downloaded: Boolean = false) =
+    private fun update(
+        id: Long,
+        scanlator: String,
+        dateFetch: Instant = today,
+        downloaded: Boolean = false,
+        lastPageRead: Int = 0,
+    ) =
         UpdatesItem(
             update = UpdatesWithRelations(
                 mangaId = 1,
@@ -102,7 +163,7 @@ class UpdateVersionsTest {
                 chapterUrl = "",
                 read = false,
                 bookmark = false,
-                lastPageRead = 0,
+                lastPageRead = lastPageRead,
                 sourceId = 0,
                 dateFetch = dateFetch,
                 coverData = MangaCover(1, 0, true, null, null),

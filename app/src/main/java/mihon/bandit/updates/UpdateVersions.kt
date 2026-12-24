@@ -2,41 +2,92 @@ package mihon.bandit.updates
 
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.updates.UpdatesItem
+import mihon.bandit.chapter.ChapterState
 import mihon.bandit.chapter.ScanlatorPreference
 import mihon.bandit.chapter.VersionCandidates
-import mihon.bandit.chapter.leadVersion
+import mihon.bandit.chapter.VersionPicker
+import mihon.bandit.chapter.chapterState
+import tachiyomi.core.common.preference.TriState
+import tachiyomi.domain.manga.model.applyFilter
 
 /**
- * [this] with the versions of one chapter as one update: the version to show, read when any version is, from when the
- * first of them came. [candidates] holds every version of the listed chapters, older ones too.
+ * [this] with the versions of one chapter as one update, from when the first of them came, keeping only the chapters
+ * whose state [keep] holds for. [candidates] holds every version of the listed chapters, older ones too, and a chapter
+ * is read, started or bookmarked when any of them is.
  */
-internal fun List<UpdatesItem>.mergeVersions(candidates: VersionCandidates): List<UpdatesItem> {
-    if (candidates.versions.isEmpty()) return this
+internal fun List<UpdatesItem>.mergeVersions(
+    candidates: VersionCandidates,
+    keep: (ChapterState) -> Boolean = { true },
+): List<UpdatesItem> {
     val versionsById = candidates.versions.associateBy { it.key.id }
     val chaptersBySeries = candidates.chaptersBySeries()
     val chapterOf = chaptersBySeries.values.flatten()
         .flatMap { chapter -> chapter.map { it.key.id to chapter } }
         .toMap()
     val preferences = chaptersBySeries.mapValues { (_, chapters) -> ScanlatorPreference(chapters) }
+    val picker = VersionPicker<UpdatesItem>(
+        version = { versionsById.getValue(it.update.chapterId) },
+        isDownloaded = { it.downloadStateProvider() == Download.State.DOWNLOADED },
+        isQueued = { it.downloadStateProvider() in Queued },
+    )
 
     return groupBy { item -> chapterOf[item.update.chapterId]?.first()?.key?.id ?: item.update.chapterId }
         .values
-        .map { items ->
+        .mapNotNull { items ->
             val chapter = chapterOf[items.first().update.chapterId]
-            if (chapter == null || chapter.size == 1) return@map items.single()
-            val lead = items.leadVersion(
-                toVersion = { versionsById.getValue(it.update.chapterId) },
-                preference = preferences.getValue(items.first().update.mangaId),
-                isDownloaded = { it.downloadStateProvider() == Download.State.DOWNLOADED },
+            if (chapter == null || chapter.size == 1) {
+                return@mapNotNull items.single().takeIf { keep(it.ownState()) }
+            }
+            val state = chapter.chapterState(
+                downloaded = items.any { it.downloadStateProvider() == Download.State.DOWNLOADED },
+                queued = items.any { it.downloadStateProvider() in Queued },
             )
+            if (!keep(state)) return@mapNotNull null
+            val lead = picker.pickLead(items, preferences.getValue(items.first().update.mangaId), keep = keep)
             lead.copy(
                 update = lead.update.copy(
-                    read = chapter.any { it.read },
-                    bookmark = items.any { it.update.bookmark },
+                    read = state.read,
+                    bookmark = state.bookmark,
                     dateFetch = items.minOf { it.update.dateFetch },
                 ),
+                // Shown as downloaded when another version is, so its copy can be deleted and no second one fetched
+                downloadStateProvider = {
+                    val leadState = lead.downloadStateProvider()
+                    val isOtherDownloaded = items.any { it.downloadStateProvider() == Download.State.DOWNLOADED }
+                    if (leadState in NotThere && isOtherDownloaded) Download.State.DOWNLOADED else leadState
+                },
                 otherVersionIds = chapter.map { it.key.id }.filter { it != lead.update.chapterId },
             )
         }
         .sortedByDescending { it.update.dateFetch }
 }
+
+/** Updates' chapter filters, judged on all of a chapter's versions. */
+internal fun updatesFilter(
+    unread: TriState,
+    started: TriState,
+    bookmarked: TriState,
+    downloaded: TriState,
+): (ChapterState) -> Boolean = { state ->
+    applyFilter(unread) { !state.read } &&
+        // Not started means unread too, as in the query
+        applyFilter(started) { state.started } &&
+        (started != TriState.ENABLED_NOT || !state.read) &&
+        applyFilter(bookmarked) { state.bookmark } &&
+        applyFilter(downloaded) { state.downloaded }
+}
+
+private fun UpdatesItem.ownState(): ChapterState {
+    val downloadState = downloadStateProvider()
+    return ChapterState(
+        read = update.read,
+        started = !update.read && update.lastPageRead > 0,
+        bookmark = update.bookmark,
+        downloaded = downloadState == Download.State.DOWNLOADED,
+        queued = downloadState in Queued,
+    )
+}
+
+private val Queued = setOf(Download.State.QUEUE, Download.State.DOWNLOADING)
+
+private val NotThere = setOf(Download.State.NOT_DOWNLOADED, Download.State.ERROR)

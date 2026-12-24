@@ -5,7 +5,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.ui.util.fastFilter
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
@@ -49,6 +48,7 @@ import kotlinx.datetime.minus
 import logcat.LogPriority
 import mihon.bandit.chapter.GetChapterVersions
 import mihon.bandit.updates.mergeVersions
+import mihon.bandit.updates.updatesFilter
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.util.lang.SubscriberGate
@@ -59,7 +59,6 @@ import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetManga
-import tachiyomi.domain.manga.model.applyFilter
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.updates.interactor.GetUpdates
 import tachiyomi.domain.updates.model.UpdatesWithRelations
@@ -181,7 +180,7 @@ class UpdatesViewModel(
                     .distinctUntilChanged()
                     // A chapter is read when one of its versions is, and those can be older than the list
                     .combine(getChapterVersions.subscribeForUpdates(after)) { updates, versions ->
-                        Triple(updates, versions, it.filterUnread)
+                        Triple(updates, versions, it)
                     }
             },
         downloadCache.changes.pausedWhileUnsubscribed(),
@@ -190,12 +189,17 @@ class UpdatesViewModel(
         getUpdatesItemPreferenceFlow().distinctUntilChanged { old, new ->
             old.filterDownloaded == new.filterDownloaded
         },
-    ) { (updates, versions, unreadFilter), _, _, itemPreferences ->
+    ) { (updates, versions, queryPreferences), _, _, itemPreferences ->
+        // The query filters each version, and a chapter goes by all of them
+        val keep = updatesFilter(
+            unread = queryPreferences.filterUnread,
+            started = queryPreferences.filterStarted,
+            bookmarked = queryPreferences.filterBookmarked,
+            downloaded = itemPreferences.filterDownloaded,
+        )
         updates
             .toUpdateItems()
-            .mergeVersions(versions)
-            .filter { applyFilter(unreadFilter) { !it.update.read } }
-            .applyFilters(itemPreferences)
+            .mergeVersions(versions, keep)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope + subscriberGate, SharingStarted.Eagerly, null)
@@ -226,22 +230,6 @@ class UpdatesViewModel(
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope + subscriberGate, subscriberGate.whileSubscribed(5.seconds), State())
-
-    private fun List<UpdatesItem>.applyFilters(
-        preferences: ItemPreferences,
-    ): List<UpdatesItem> {
-        val filterDownloaded = preferences.filterDownloaded
-
-        val filterFnDownloaded: (UpdatesItem) -> Boolean = {
-            applyFilter(filterDownloaded) {
-                it.downloadStateProvider() == Download.State.DOWNLOADED
-            }
-        }
-
-        return fastFilter {
-            filterFnDownloaded(it)
-        }
-    }
 
     private fun List<UpdatesWithRelations>.toUpdateItems(): List<UpdatesItem> {
         val queuedDownloads = downloadManager.getQueuedDownloadsByChapterId()
@@ -373,7 +361,8 @@ class UpdatesViewModel(
                 .forEach { (mangaId, updates) ->
                     val manga = getManga.await(mangaId) ?: return@forEach
                     val source = sourceManager.get(manga.source) ?: return@forEach
-                    val chapters = updates.mapNotNull { getChapter.await(it.update.chapterId) }
+                    // Every version, as the one downloaded may not be the one shown
+                    val chapters = updates.flatMap { it.chapterIds }.mapNotNull { getChapter.await(it) }
                     downloadManager.deleteChapters(chapters, manga, source)
                 }
         }
