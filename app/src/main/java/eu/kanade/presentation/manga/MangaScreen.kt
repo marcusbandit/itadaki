@@ -612,9 +612,9 @@ fun MangaScreenLargeImpl(
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            // The page's own button does the same while it's on screen
+            // The page's own button does the same while it's on screen, which is unknown until it's placed
             val isActionRowGone by remember {
-                derivedStateOf { infoScrollState.value > actionRowBottom - topBarHeight }
+                derivedStateOf { actionRowBottom > 0 && infoScrollState.value > actionRowBottom - topBarHeight }
             }
             val isFABVisible = isActionRowGone && state.hasUnreadChapters && !isAnySelected
             SmallExtendedFloatingActionButton(
