@@ -242,8 +242,13 @@ private object Shrink : Transformation() {
     override val cacheKey = "series-backdrop-shrink"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
-        val height = (WIDTH * input.height / input.width.coerceAtLeast(1)).coerceAtLeast(1)
-        return input.scale(WIDTH, height)
+        // Halving averages every pixel, where one bilinear step down to a few would sample only some
+        var shrunk = input
+        while (shrunk.width / 2 >= WIDTH) {
+            shrunk = shrunk.scale(shrunk.width / 2, (shrunk.height / 2).coerceAtLeast(1))
+        }
+        val height = (WIDTH * shrunk.height / shrunk.width.coerceAtLeast(1)).coerceAtLeast(1)
+        return shrunk.scale(WIDTH, height)
     }
 }
 
