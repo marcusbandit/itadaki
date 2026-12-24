@@ -48,7 +48,7 @@ class UpdateRowsTest {
     }
 
     @Test
-    fun `selects from the nearest selected row to the pressed one, without what's folded away`() {
+    fun `selects from the selection to the pressed row, without what's folded away`() {
         val rows = listOf(
             update(1, "Chapter 1", selected = true),
             update(2, "Chapter 2"),
@@ -58,6 +58,18 @@ class UpdateRowsTest {
 
         rows.itemsToSelect(rows.lastIndex).map { it.update.chapterName } shouldBe
             listOf("Chapter 1", "Chapter 2", "Chapter 4")
+    }
+
+    @Test
+    fun `selects only the pressed row when it lies within the selection`() {
+        val rows = listOf(
+            update(1, "Chapter 1", selected = true),
+            update(2, "Chapter 2"),
+            update(3, "Chapter 3"),
+            update(4, "Chapter 4", selected = true),
+        ).toUpdateRows(emptySet(), foldRead = true)
+
+        rows.itemsToSelect(3).map { it.update.chapterName } shouldBe listOf("Chapter 3")
     }
 
     @Test

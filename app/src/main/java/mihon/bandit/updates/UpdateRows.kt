@@ -5,7 +5,6 @@ import eu.kanade.tachiyomi.ui.updates.UpdatesItem
 import eu.kanade.tachiyomi.util.lang.toLocalDate
 import kotlinx.datetime.LocalDate
 import mihon.bandit.series.parseChapterName
-import kotlin.math.abs
 
 /** A row of the updates list. The ones between two [Day]s show as one card. */
 @Immutable
@@ -71,15 +70,15 @@ private fun List<UpdatesItem>.inReadingOrder(): List<UpdatesItem> {
 }
 
 /**
- * What a long press on the row at [pressed] selects: everything on screen from the nearest selected row to it, or just
- * the row when nothing is selected.
+ * What a long press on the row at [pressed] selects: everything on screen from the selection's nearer end to it, or
+ * just the row when nothing is selected or it lies within the selection, as in Mihon.
  */
 internal fun List<UpdateRow>.itemsToSelect(pressed: Int): List<UpdatesItem> {
     val selectable = indices.filter { it == pressed || !this[it].isHeader() }
-    val anchor = selectable
-        .filter { index -> this[index].items.any { it.selected } }
-        .minByOrNull { abs(it - pressed) }
-        ?: pressed
+    val selectedRows = selectable.filter { index -> this[index].items.any { it.selected } }
+    val firstSelected = selectedRows.firstOrNull() ?: pressed
+    val lastSelected = selectedRows.lastOrNull() ?: pressed
+    val anchor = pressed.coerceIn(firstSelected, lastSelected)
     val range = minOf(anchor, pressed)..maxOf(anchor, pressed)
     return selectable
         .filter { it in range }
