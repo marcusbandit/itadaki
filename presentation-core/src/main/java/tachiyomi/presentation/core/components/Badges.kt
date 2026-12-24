@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
@@ -90,6 +91,8 @@ fun Badge(
         text = text,
         inlineContent = inlineContent,
         modifier = modifier
+            // Or the placeholder's stand-in character would be read out with the cover's label
+            .clearAndSetSemantics {}
             .clip(shape)
             .background(color)
             .padding(horizontal = 8.dp, vertical = 3.dp),
