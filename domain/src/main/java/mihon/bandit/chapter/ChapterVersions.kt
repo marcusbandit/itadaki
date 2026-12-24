@@ -2,7 +2,6 @@ package mihon.bandit.chapter
 
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.toChapterNumber
-import tachiyomi.domain.library.model.LibraryManga
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -412,17 +411,4 @@ fun VersionCandidates.extraVersionsBySeries(): Map<Long, ExtraVersions> {
             )
         }
         .filterValues { it.total > 0 }
-}
-
-/** [this] with every chapter counted once, however many versions it has, going by the library's [candidates]. */
-fun List<LibraryManga>.countingVersionsOnce(candidates: VersionCandidates): List<LibraryManga> {
-    val extras = candidates.extraVersionsBySeries()
-    if (extras.isEmpty()) return this
-    return map { libraryManga ->
-        val extra = extras[libraryManga.id] ?: return@map libraryManga
-        libraryManga.copy(
-            totalChapters = libraryManga.totalChapters - extra.total,
-            readCount = libraryManga.readCount - extra.read,
-        )
-    }
 }

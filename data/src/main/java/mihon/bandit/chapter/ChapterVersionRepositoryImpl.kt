@@ -19,10 +19,10 @@ class ChapterVersionRepositoryImpl(
     private val database: Database,
 ) : ChapterVersionRepository {
 
-    override suspend fun getLibraryVersions(): VersionCandidates {
+    override suspend fun getLibraryVersions(mangaIds: Collection<Long>): VersionCandidates {
         return VersionCandidates(
-            versions = database.chapterVersionsQueries.libraryVersions(::mapVersion).awaitAsList(),
-            between = database.chapterVersionsQueries.libraryBetween(::mapListedEntry).awaitAsList(),
+            versions = database.chapterVersionsQueries.libraryVersions(mangaIds, ::mapVersion).awaitAsList(),
+            between = database.chapterVersionsQueries.libraryBetween(mangaIds, ::mapListedEntry).awaitAsList(),
         )
     }
 

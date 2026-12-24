@@ -1,7 +1,7 @@
--- Chapters of library series that share a whole number with another, the only ones that can be versions of one
--- chapter. A part like 10a goes with 10 there, so every chapter the app takes as 10.1 is in the same set. They leave
+-- Chapters of the given library series that share a whole number with another, the only ones that can be versions of
+-- one chapter. A part like 10a goes with 10 there, so every chapter the app takes as 10.1 is in the same set. They leave
 -- out the chapters libraryView leaves out, so its counts can be corrected with them. The chapter table has no index on
--- the series, so the sets are found in one pass.
+-- numbers, so the sets are counted in one pass.
 libraryVersions:
 SELECT
     V.id, V.manga_id, V.remote_number, V.remote_volume, V.remote_language, V.remote_scanlators, V.remote_order,
@@ -9,8 +9,8 @@ SELECT
 FROM (
     SELECT C.*, count(*) OVER (PARTITION BY C.manga_id, CAST(C.remote_number AS INTEGER)) AS whole_count
     FROM chapter C
-    WHERE C.remote_number GLOB '[0-9]*'
-    AND C.manga_id IN (SELECT id FROM manga WHERE user_favorite_at IS NOT NULL)
+    WHERE C.manga_id IN :mangaIds
+    AND C.remote_number GLOB '[0-9]*'
     AND (
         NOT EXISTS (SELECT 1 FROM excluded_scanlator X WHERE X.manga_id = C.manga_id)
         OR EXISTS (
@@ -68,8 +68,8 @@ libraryBetween:
 WITH Listed AS (
     SELECT C.manga_id, C.remote_number, C.remote_order, CAST(C.remote_number AS INTEGER) AS whole
     FROM chapter C
-    WHERE C.remote_number GLOB '[0-9]*'
-    AND C.manga_id IN (SELECT id FROM manga WHERE user_favorite_at IS NOT NULL)
+    WHERE C.manga_id IN :mangaIds
+    AND C.remote_number GLOB '[0-9]*'
     AND (
         NOT EXISTS (SELECT 1 FROM excluded_scanlator X WHERE X.manga_id = C.manga_id)
         OR EXISTS (

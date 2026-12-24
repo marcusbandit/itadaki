@@ -7,8 +7,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retry
 import logcat.LogPriority
-import mihon.bandit.chapter.ChapterVersionRepository
-import mihon.bandit.chapter.countingVersionsOnce
+import mihon.bandit.chapter.LibraryVersionCounts
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.repository.MangaRepository
@@ -17,16 +16,16 @@ import kotlin.time.Duration.Companion.seconds
 @Inject
 class GetLibraryManga(
     private val mangaRepository: MangaRepository,
-    private val chapterVersionRepository: ChapterVersionRepository,
+    private val libraryVersionCounts: LibraryVersionCounts,
 ) {
 
     suspend fun await(): List<LibraryManga> {
-        return mangaRepository.getLibraryManga().countingVersionsOnce(chapterVersionRepository.getLibraryVersions())
+        return libraryVersionCounts.countOnce(mangaRepository.getLibraryManga())
     }
 
     fun subscribe(): Flow<List<LibraryManga>> {
         return mangaRepository.getLibraryMangaAsFlow()
-            .map { it.countingVersionsOnce(chapterVersionRepository.getLibraryVersions()) }
+            .map { libraryVersionCounts.countOnce(it) }
             .retry {
                 if (it is NullPointerException) {
                     delay(0.5.seconds)
