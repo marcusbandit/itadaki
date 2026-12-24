@@ -1,7 +1,5 @@
 name: Fork build
 
-# The fork's own build and test run. Upstream's "Build & Test" is disabled in this repo because its CI build
-# includes telemetry, which can't build under the fork's app id.
 on:
   pull_request:
   workflow_dispatch:

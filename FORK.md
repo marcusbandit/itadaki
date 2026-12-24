@@ -53,25 +53,35 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
 - The library's update button checks the sections and categories you pick, whatever the restrictions say. Press and hold
   it to pick them. Caught up and Hiatus are picked to begin with.
 
-## Keeping it in sync
+## Updating from Mihon
 
-The fork is a short stack of commits on top of upstream `main`. New code lives under `mihon/bandit/` in `app` and
-`domain` and in the fork's resources, and upstream files carry only small hooks into it. Keep it that way: each new
-feature as its own commits, touching as few upstream lines as it can. Upstream's composables for the series page's
-header and chapter rows, the library's tabs and the updates list stay in place unused, so its changes to them don't
-conflict.
+Nothing comes from Mihon by itself. Now and then its changes are brought in by hand, all in one go, and tried out before
+they reach `main`. The `mihon` branch holds one commit per import, each with Mihon's code as it was:
 
-`.github/workflows/bandit-sync.yml` runs every Monday, on demand and on every push to `main`. It rebases the fork onto
-upstream `main` and force pushes the result. A clean rebase is built, signed and published as a release tagged
-`v<upstream version>-bandit.<n>`, which the in-app updater installs. A conflict leaves `main` alone and opens an
-issue that says how to resolve it.
+```bash
+git fetch --no-tags https://github.com/mihonapp/mihon.git main
+new=$(git commit-tree "FETCH_HEAD^{tree}" -p mihon -m "Import Mihon at $(git rev-parse --short FETCH_HEAD)")
+git branch -f mihon "$new"
+git switch -c update-mihon main
+git merge mihon
+```
 
-Pull requests are built by `.github/workflows/bandit-build.yml`. Merge them with a rebase merge, so the stack keeps its
-small commits. Upstream's own workflows are disabled in this repo's Actions settings.
+Fix the conflicts, run `./gradlew check` and try the app. Land it with a merge commit, never a squash or a rebase, or
+the next import conflicts with this one again. Push `mihon` too. Mihon's workflows stay deleted.
+
+New code lives under `mihon/bandit/` in `app` and `domain` and in the fork's resources, and Mihon's files carry only
+small hooks into it. Mihon's composables for the series page's header and chapter rows, the library's tabs and the
+updates list stay in place unused, so its changes to them don't conflict.
+
+## Releases
+
+Every push to `main` is built, signed and published by `.github/workflows/bandit-release.yml` as
+`v<Mihon version>-bandit.<n>`, which the in-app updater installs. Pull requests are built by
+`.github/workflows/bandit-build.yml`.
 
 ## Setup
 
-The sync workflow needs:
+The release workflow needs:
 
 | Name | Kind | What |
 | --- | --- | --- |
@@ -79,7 +89,6 @@ The sync workflow needs:
 | `BANDIT_KEYSTORE_PASSWORD` | secret | Keystore password |
 | `BANDIT_KEY_ALIAS` | secret | Key alias |
 | `BANDIT_KEY_PASSWORD` | secret | Key password |
-| `BANDIT_SYNC_DEPLOY_KEY` | secret | Private half of a deploy key with write access, so the rebase can push upstream's workflow changes |
 | `BANDIT_CERT_SHA256` | variable | SHA-256 of the signing certificate; releases signed with anything else are refused |
 
 Every release must be signed with the same key, or updates stop installing over the app. Keep a copy of the keystore
@@ -114,4 +123,5 @@ move:
 - The heart asks only while Settings > Library > Default category is Always ask. With a default category set, it adds
   the series there without asking.
 - The fork's strings live in `app/src/main/res/values/strings_bandit.xml` rather than the i18n module, and its
-  changes are listed here and in release notes rather than in `CHANGELOG.md`, so rebases don't conflict there.
+  changes are listed here and in release notes rather than in `CHANGELOG.md`, so imports from Mihon don't conflict
+  there.

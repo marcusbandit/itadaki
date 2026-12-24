@@ -1,10 +1,7 @@
-name: Upstream sync and release
+name: Release
 
-# Rebases the fork's commits onto mihonapp/mihon main. A clean rebase is pushed to main, then built, signed and
-# published as a release the in-app updater picks up. A conflicting one leaves main alone and opens an issue.
+# Builds, signs and publishes main as a release the in-app updater picks up.
 on:
-  schedule:
-    - cron: '17 4 * * 1'
   push:
     branches:
       - main
@@ -16,93 +13,27 @@ on:
         default: false
 
 concurrency:
-  group: upstream-sync
+  group: release
   cancel-in-progress: false
 
 permissions:
   contents: write
-  issues: write
-
-env:
-  UPSTREAM_REPO: https://github.com/mihonapp/mihon.git
-  # With an upstream remote present, gh would otherwise target mihonapp/mihon
-  GH_REPO: ${{ github.repository }}
 
 jobs:
-  sync:
-    name: Rebase, build and release
+  release:
+    name: Build and release
     if: github.repository == 'marcusbandit/itadaki'
     runs-on: 'ubuntu-26.04'
 
     steps:
-      # The deploy key can push rebased upstream commits that touch workflow files, which GITHUB_TOKEN can't
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
-          ssh-key: ${{ secrets.BANDIT_SYNC_DEPLOY_KEY }}
-
-      - name: Rebase onto upstream
-        id: rebase
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git remote add upstream "$UPSTREAM_REPO"
-          git fetch --no-tags upstream main
-
-          before=$(git rev-parse HEAD)
-          echo "upstream=$(git rev-parse upstream/main)" >> "$GITHUB_OUTPUT"
-          if ! git rebase upstream/main; then
-            git diff --name-only --diff-filter=U > "$RUNNER_TEMP/conflicts.txt"
-            git rebase --abort
-            echo "result=conflict" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "result=clean" >> "$GITHUB_OUTPUT"
-
-          if [ "$(git rev-parse HEAD)" != "$before" ]; then
-            git push --force-with-lease="main:$before" origin HEAD:main
-          fi
-
-      - name: Open an issue about the conflict
-        if: steps.rebase.outputs.result == 'conflict'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          UPSTREAM_SHA: ${{ steps.rebase.outputs.upstream }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          title="Upstream sync conflict"
-          {
-            echo "Rebasing the fork onto mihonapp/mihon@${UPSTREAM_SHA} conflicts, so main was left as it was and no release was made."
-            echo
-            echo "Conflicting files:"
-            echo
-            sed 's/^/- `/; s/$/`/' "$RUNNER_TEMP/conflicts.txt"
-            echo
-            echo "Resolve it locally, then push:"
-            echo
-            echo '```bash'
-            echo 'git fetch upstream && git switch main && git pull --rebase=false origin main'
-            echo 'git rebase upstream/main   # fix each conflict, git add, git rebase --continue'
-            echo 'git push --force-with-lease origin main'
-            echo '```'
-            echo
-            echo "The push starts this workflow again, which builds and releases the result. Run: ${RUN_URL}"
-          } > "$RUNNER_TEMP/issue.md"
-
-          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
-          if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body-file "$RUNNER_TEMP/issue.md"
-          else
-            gh issue create --title "$title" --label bug --body-file "$RUNNER_TEMP/issue.md"
-          fi
 
       - name: Decide on a release
         id: release
-        if: steps.rebase.outputs.result == 'clean'
         env:
           FORCE: ${{ inputs.force_release || false }}
         run: |
@@ -186,7 +117,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag }}
           PREVIOUS: ${{ steps.release.outputs.previous }}
-          UPSTREAM_SHA: ${{ steps.rebase.outputs.upstream }}
         run: |
           set -euo pipefail
           out=app/build/outputs/apk/release
@@ -196,21 +126,12 @@ jobs:
             mv "$out/app-$abi-release.apk" "$RUNNER_TEMP/dist/itadaki-$abi-$TAG.apk"
           done
 
-          # Every rebase rewrites the fork's commits, so upstream's new commits and the fork's own are listed apart
           {
-            echo "Coming from Mihon Bandit? Itadaki installs as a new app, so [move your library over](https://github.com/$GH_REPO/blob/main/FORK.md#moving-from-mihon-bandit) with a backup."
+            echo "Coming from Mihon Bandit? Itadaki installs as a new app, so [move your library over](https://github.com/$GITHUB_REPOSITORY/blob/main/FORK.md#moving-from-mihon-bandit) with a backup."
             echo
-            echo "Based on mihonapp/mihon@${UPSTREAM_SHA:0:7}."
-            if [ -n "$PREVIOUS" ]; then
-              echo
-              echo "### New from upstream"
-              echo
-              git log -n 60 --no-merges --format='- %s' "$(git merge-base "$PREVIOUS" upstream/main)..upstream/main"
-            fi
+            echo "### Changes"
             echo
-            echo "### Fork changes"
-            echo
-            git log --no-merges --format='- %s' upstream/main..HEAD
+            git log --min-parents=1 --no-merges --format='- %s' "${PREVIOUS:+$PREVIOUS..}HEAD"
           } > "$RUNNER_TEMP/notes.md"
 
           gh release create "$TAG" "$RUNNER_TEMP"/dist/*.apk \
