@@ -162,27 +162,42 @@ abstract class SearchViewModel(
                         return@async
                     }
 
-                    try {
-                        val page = withContext(coroutineDispatcher) {
-                            source.getSearchManga(1, query, source.getFilterList())
-                        }
-
-                        val titles = page.mangas
-                            .map { it.toDomainManga(source.id) }
-                            .distinctBy { it.url }
-                            .let { networkToLocalManga(it) }
-
-                        if (isActive) {
-                            updateItem(source, SearchItemResult.Success(titles))
-                        }
-                    } catch (e: Exception) {
-                        if (isActive) {
-                            updateItem(source, SearchItemResult.Error(e))
-                        }
+                    val result = searchSource(source, query)
+                    if (isActive) {
+                        updateItem(source, result)
                     }
                 }
             }
                 .awaitAll()
+        }
+    }
+
+    /** Searches [source] again after it failed, for the query that was searched last. */
+    fun retry(source: Source) {
+        val query = lastQuery ?: return
+        updateItem(source, SearchItemResult.Loading)
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = searchSource(source, query)
+            if (isActive && query == lastQuery) {
+                updateItem(source, result)
+            }
+        }
+    }
+
+    private suspend fun searchSource(source: Source, query: String): SearchItemResult {
+        return try {
+            val page = withContext(coroutineDispatcher) {
+                source.getSearchManga(1, query, source.getFilterList())
+            }
+
+            val titles = page.mangas
+                .map { it.toDomainManga(source.id) }
+                .distinctBy { it.url }
+                .let { networkToLocalManga(it) }
+
+            SearchItemResult.Success(titles)
+        } catch (e: Exception) {
+            SearchItemResult.Error(e)
         }
     }
 

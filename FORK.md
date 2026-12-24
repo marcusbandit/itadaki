@@ -53,6 +53,8 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
 - Browse has the library's look: chips for its tabs and listings, and sources, extensions and the migration list in
   cards grouped by language or state. An extension's button shows its install progress and cancels it, an update is
   one tap, and an extension that doesn't load is tinted, with Trust on its button when it's untrusted.
+- Global search lists the sources with titles first, marks the ones still searching, and has Retry on the ones that
+  failed. Sources without titles go to the end, one line each.
 - Pull to reload and loading screens show Material's shape-changing spinner. When you pull, it grows below the bar at
   the top, in the page's colours.
 - Library updates run every 12 hours on any unmetered network by default, and skip only finished series.
@@ -76,8 +78,8 @@ Fix the conflicts, run `./gradlew check` and try the app. Land it with a merge c
 the next import conflicts with this one again. Push `mihon` too. Mihon's workflows stay deleted.
 
 New code lives under `mihon/bandit/` in `app` and `domain` and in the fork's resources, and Mihon's files carry only
-small hooks into it. Mihon's composables for the series page's header and chapter rows, the library's tabs and the
-updates list stay in place unused, so its changes to them don't conflict.
+small hooks into it. Mihon's composables for the series page's header and chapter rows, the library's tabs, the
+updates list and global search's result rows stay in place unused, so its changes to them don't conflict.
 
 ## Releases
 
