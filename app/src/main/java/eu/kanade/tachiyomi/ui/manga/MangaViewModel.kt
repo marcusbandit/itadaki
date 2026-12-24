@@ -1185,7 +1185,7 @@ class MangaViewModel(
             }
 
             val hasReadChapters by lazy {
-                chapters.fastAny { it.chapter.read }
+                chapters.fastAny { it.read }
             }
 
             val missingChapterCount by lazy {
