@@ -369,7 +369,7 @@ private fun DetailsHeader(
                 }
             },
         )
-        HideExtensionSwitch(extension.pkgName)
+        HideExtensionSwitch(extension.pkgName, isAlwaysIncognito = extIncognitoMode)
 
         GroupHeader(text = stringResource(MR.strings.label_sources))
     }

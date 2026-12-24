@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import logcat.LogPriority
 import mihon.bandit.hidden.HiddenManga
+import mihon.bandit.hidden.HiddenSources
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
@@ -65,6 +66,7 @@ class HistoryViewModel(
     private val getDuplicateLibraryManga: GetDuplicateLibraryManga,
     private val getHistory: GetHistory,
     private val hiddenManga: HiddenManga,
+    private val hiddenSources: HiddenSources,
     private val getManga: GetManga,
     private val getNextChapters: GetNextChapters,
     private val libraryPreferences: LibraryPreferences,
@@ -87,7 +89,7 @@ class HistoryViewModel(
 
     private val history = searchQuery
         .flatMapLatest { query ->
-            getHistory.subscribe(query ?: "")
+            hiddenSources.conceal(getHistory.subscribe(query ?: "")) { it.coverData.sourceId }
                 .distinctUntilChanged()
                 .catch { error ->
                     logcat(LogPriority.ERROR, error)
@@ -125,7 +127,11 @@ class HistoryViewModel(
 
     suspend fun getNextChapter(): Chapter? {
         return getNextChapters.await(onlyUnread = false).firstOrNull()
-            ?.takeUnless { hiddenManga.isConcealed(it.mangaId) }
+            ?.takeUnless { hiddenManga.isConcealed(it.mangaId) || isSourceConcealed(it.mangaId) }
+    }
+
+    private suspend fun isSourceConcealed(mangaId: Long): Boolean {
+        return getManga.await(mangaId)?.let { hiddenSources.isConcealed(it.source) } ?: false
     }
 
     fun getNextChapterForManga(mangaId: Long, chapterId: Long) {

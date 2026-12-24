@@ -31,4 +31,6 @@ class HiddenSources(
         val ids = concealedIds.first()
         return sources.filterNot { sourceId(it) in ids }
     }
+
+    suspend fun isConcealed(sourceId: Long): Boolean = sourceId in concealedIds.first()
 }

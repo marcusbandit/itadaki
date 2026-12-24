@@ -27,10 +27,11 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Hides an extension and its sources outside incognito mode. The switch itself only shows in incognito mode, so nothing
- * gives away that extensions can be hidden.
+ * gives away that extensions can be hidden. An extension that always reads in incognito is hidden anyway.
  */
 @Composable
-internal fun HideExtensionSwitch(pkgName: String) {
+internal fun HideExtensionSwitch(pkgName: String, isAlwaysIncognito: Boolean) {
+    if (isAlwaysIncognito) return
     val viewModel = metroViewModel<HideExtensionViewModel>()
     val hiddenPackages = viewModel.hiddenPackages.collectAsStateWithLifecycle().value ?: return
     SwitchPreferenceWidget(
@@ -51,7 +52,7 @@ class HideExtensionViewModel(
 
     /** The hidden extensions, or null outside incognito mode. */
     val hiddenPackages: StateFlow<Set<String>?> =
-        combine(hiddenExtensions.packages, hiddenExtensions.incognito) { packages, incognito ->
+        combine(hiddenExtensions.hiddenAlone, hiddenExtensions.incognito) { packages, incognito ->
             packages.takeIf { incognito }
         }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), null)
