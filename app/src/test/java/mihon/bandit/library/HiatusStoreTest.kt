@@ -17,6 +17,7 @@ import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 class HiatusStoreTest {
@@ -111,6 +112,32 @@ class HiatusStoreTest {
 
         others shouldBe listOf(columns)
         store.get() shouldBe mapOf("10 /series/1" to MARKED, "10 /series/2" to FROM_SOURCE)
+    }
+
+    @Test
+    fun `a series moved to another source keeps its record, counted from the move`() = runTest {
+        add(id = 1)
+        records.set(mapOf("10 /series/1" to MARKED))
+        val target = Manga.create().copy(id = 2, source = 20, url = "/series/1")
+        val store = launch()
+        val before = Clock.System.now().toEpochMilliseconds()
+
+        store.onMigrate(from = database.getValue(1), to = target)
+
+        val carried = store.get().getValue("20 /series/1")
+        carried.copy(sinceMillis = MARKED.sinceMillis) shouldBe MARKED
+        (carried.sinceMillis >= before) shouldBe true
+    }
+
+    @Test
+    fun `moving a series without a record leaves the target's alone`() = runTest {
+        add(id = 1)
+        records.set(mapOf("20 /series/1" to FROM_SOURCE))
+        val store = launch()
+
+        store.onMigrate(from = database.getValue(1), to = Manga.create().copy(id = 2, source = 20, url = "/series/1"))
+
+        store.get() shouldBe mapOf("20 /series/1" to FROM_SOURCE)
     }
 
     @Test

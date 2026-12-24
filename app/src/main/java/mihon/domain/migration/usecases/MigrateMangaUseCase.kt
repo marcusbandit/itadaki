@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import mihon.bandit.hidden.HiddenManga
+import mihon.bandit.library.HiatusStore
 import mihon.bandit.library.SetReadingStatus
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.migration.models.MigrationFlag
@@ -46,6 +47,7 @@ class MigrateMangaUseCase(
     private val updateMangaFromRemote: UpdateMangaFromRemote,
     private val hiddenManga: HiddenManga,
     private val setReadingStatus: SetReadingStatus,
+    private val hiatusStore: HiatusStore,
 ) {
     private val enhancedServices by lazy { trackerManager.trackers.filterIsInstance<EnhancedTracker>() }
 
@@ -134,6 +136,7 @@ class MigrateMangaUseCase(
 
             hiddenManga.onMigrate(from = current, to = target)
             setReadingStatus.onMigrate(from = current, to = target)
+            hiatusStore.onMigrate(from = current, to = target)
             updateManga.awaitAll(listOfNotNull(currentMangaUpdate, targetMangaUpdate))
         } catch (e: Throwable) {
             if (e is CancellationException) {

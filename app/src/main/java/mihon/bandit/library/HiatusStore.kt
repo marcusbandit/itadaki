@@ -13,7 +13,9 @@ import kotlinx.serialization.json.Json
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.manga.interactor.GetManga
+import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
+import kotlin.time.Clock
 
 /**
  * The [HiatusRecord]s by [seriesKey]. They're kept in a preference that goes into backups, so they still hold after a
@@ -70,6 +72,16 @@ class HiatusStore(
             .filter { it.isSet(MangaUpdate::favoriteAt) && it.favoriteAt == null }
             .mapNotNullTo(HashSet()) { update -> getManga.await(update.id)?.let(::seriesKey) }
         if (removedKeys.isNotEmpty()) update { it - removedKeys }
+    }
+
+    /**
+     * Carries the record of [from] over to [to] when a series moves to another source. It counts from now, or the
+     * chapters the move has just fetched would end it.
+     */
+    suspend fun onMigrate(from: Manga, to: Manga) {
+        val record = get()[seriesKey(from)] ?: return
+        val carried = record.copy(sinceMillis = Clock.System.now().toEpochMilliseconds())
+        update { it + (seriesKey(to) to carried) }
     }
 
     /**
