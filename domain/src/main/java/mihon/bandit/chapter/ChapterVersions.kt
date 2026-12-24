@@ -401,6 +401,14 @@ data class VersionCandidates(val versions: List<ChapterVersion>, val between: Li
     }
 }
 
+/** The ids of the entries among [VersionCandidates.versions] whose chapter is read in some version. */
+fun VersionCandidates.idsOfReadChapters(): Set<Long> {
+    return chaptersBySeries().values
+        .flatten()
+        .filter { versions -> versions.any { it.read } }
+        .flatMapTo(HashSet()) { versions -> versions.map { it.key.id } }
+}
+
 /**
  * The series among these entries with two of one whole number that the source doesn't list next to each other, the
  * only ones whose chapters depend on what it lists between them. An entry whose number can't be read counts as apart.

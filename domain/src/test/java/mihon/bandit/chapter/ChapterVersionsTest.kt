@@ -586,6 +586,16 @@ class ChapterVersionsTest {
         }
 
         @Test
+        fun `every version of a chapter read in one counts as read`() {
+            val fiveHarbor = chapter("5", "Harbor", order = 2, read = true)
+            val fiveVellum = chapter("5", "Vellum", order = 1)
+            val six = chapter("6", "Vellum", order = 0)
+            val candidates = VersionCandidates(listOf(fiveHarbor, fiveVellum, six).map { it.asVersion() })
+
+            candidates.idsOfReadChapters() shouldBe setOf(fiveHarbor.id, fiveVellum.id)
+        }
+
+        @Test
         fun `a chapter came out when its first version did`() {
             val harbor = chapter("5", "Harbor", order = 1).copy(dateUpload = day, dateFetch = day)
             val vellum = chapter("5", "Vellum", order = 0).copy(dateUpload = day + 400.days, dateFetch = day + 400.days)

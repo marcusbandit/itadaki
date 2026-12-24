@@ -2,6 +2,9 @@ package tachiyomi.domain.updates.interactor
 
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import mihon.bandit.chapter.GetChapterVersions
+import mihon.bandit.chapter.idsOfReadChapters
 import mihon.bandit.hidden.HiddenManga
 import tachiyomi.domain.updates.model.UpdatesWithRelations
 import tachiyomi.domain.updates.repository.UpdatesRepository
@@ -11,6 +14,7 @@ import kotlin.time.Instant
 class GetUpdates(
     private val repository: UpdatesRepository,
     private val hiddenManga: HiddenManga,
+    private val getChapterVersions: GetChapterVersions,
 ) {
 
     suspend fun await(read: Boolean, after: Instant): List<UpdatesWithRelations> {
@@ -40,9 +44,17 @@ class GetUpdates(
     }
 
     fun subscribe(read: Boolean, after: Instant): Flow<List<UpdatesWithRelations>> {
-        // Only the widgets read these, and a home screen is in sight whatever mode the app is in
-        return hiddenManga.conceal(repository.subscribeWithRead(read, after, limit = 500), evenInIncognito = true) {
-            it.mangaId
+        val updates = repository.subscribeWithRead(read, after, limit = 500)
+        // A chapter read in another version is read
+        val chapterUpdates = if (read) {
+            updates
+        } else {
+            updates.combine(getChapterVersions.subscribeForUpdates(after)) { unread, versions ->
+                val readChapters = versions.candidates.idsOfReadChapters()
+                unread.filterNot { it.chapterId in readChapters }
+            }
         }
+        // Only the widgets read these, and a home screen is in sight whatever mode the app is in
+        return hiddenManga.conceal(chapterUpdates, evenInIncognito = true) { it.mangaId }
     }
 }
