@@ -11,7 +11,7 @@ private const val MIN_FOLDED = 5
  */
 internal fun List<ChapterList>.foldRead(descending: Boolean, expanded: Boolean): List<ChapterList> {
     val oldestFirst = if (descending) asReversed() else this
-    val readRun = oldestFirst.takeWhile { it !is ChapterList.Item || it.chapter.read }
+    val readRun = oldestFirst.takeWhile { it !is ChapterList.Item || it.read }
     val readCount = readRun.count { it is ChapterList.Item }
     val otherCount = count { it is ChapterList.Item } - readCount
     val foldedCount = readCount - (MIN_SHOWN - otherCount).coerceAtLeast(0)

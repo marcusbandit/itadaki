@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.manga.MangaViewModel
-import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -105,7 +104,10 @@ internal fun SeriesActions(
             }
         }
         if (state.chapters.isNotEmpty()) {
-            ReadProgress(read = state.chapters.count { it.chapter.read }, total = state.chapters.size)
+            ReadProgress(
+                read = state.unfilteredChapters.count { it.read },
+                total = state.unfilteredChapters.size,
+            )
         }
     }
 }
@@ -118,7 +120,7 @@ private fun RowScope.MainButton(
     onContinueReading: () -> Unit,
     onEditIntervalClicked: (() -> Unit)?,
 ) {
-    val nextChapter = remember(state) { state.chapters.getNextUnread(state.manga, state.downloadedOnly) }
+    val nextChapter = state.nextChapter?.chapter
     if (state.isCaughtUp) {
         val expected = nextUpdateLabel(nextUpdate)
         SeriesButton(

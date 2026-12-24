@@ -47,7 +47,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
-import androidx.compose.ui.util.fastMap
 import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.ExpandableMangaDescription
@@ -73,10 +72,14 @@ import mihon.bandit.series.SeriesCoverWidthLarge
 import mihon.bandit.series.SeriesHeader
 import mihon.bandit.series.SeriesRowPadding
 import mihon.bandit.series.SeriesRows
+import mihon.bandit.series.SeriesVersionRow
+import mihon.bandit.series.hasProgress
 import mihon.bandit.series.isCaughtUp
 import mihon.bandit.series.nextChapterId
 import mihon.bandit.series.rememberSeriesRows
 import mihon.bandit.series.seriesBarBackground
+import mihon.bandit.series.toDownload
+import mihon.bandit.series.versionChapters
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.domain.chapter.model.Chapter
@@ -760,29 +763,29 @@ private fun SharedMangaBottomActionMenu(
         visible = selected.isNotEmpty(),
         modifier = modifier.fillMaxWidth(fillFraction),
         onBookmarkClicked = {
-            onMultiBookmarkClicked.invoke(selected.fastMap { it.chapter }, true)
-        }.takeIf { selected.fastAny { !it.chapter.bookmark } },
+            onMultiBookmarkClicked.invoke(selected.versionChapters(), true)
+        }.takeIf { selected.fastAny { !it.bookmark } },
         onRemoveBookmarkClicked = {
-            onMultiBookmarkClicked.invoke(selected.fastMap { it.chapter }, false)
-        }.takeIf { selected.fastAll { it.chapter.bookmark } },
+            onMultiBookmarkClicked.invoke(selected.versionChapters(), false)
+        }.takeIf { selected.fastAll { it.bookmark } },
         onMarkAsReadClicked = {
-            onMultiMarkAsReadClicked(selected.fastMap { it.chapter }, true)
-        }.takeIf { selected.fastAny { !it.chapter.read } },
+            onMultiMarkAsReadClicked(selected.versionChapters(), true)
+        }.takeIf { selected.fastAny { !it.read } },
         onMarkAsUnreadClicked = {
-            onMultiMarkAsReadClicked(selected.fastMap { it.chapter }, false)
-        }.takeIf { selected.fastAny { it.chapter.read || it.chapter.lastPageRead > 0 } },
+            onMultiMarkAsReadClicked(selected.versionChapters(), false)
+        }.takeIf { selected.hasProgress },
         onMarkPreviousAsReadClicked = {
             onMarkPreviousAsReadClicked(selected[0].chapter)
         }.takeIf { selected.size == 1 },
         onDownloadClicked = {
-            onDownloadChapter!!(selected.toList(), ChapterDownloadAction.START)
+            onDownloadChapter!!(selected.toDownload(), ChapterDownloadAction.START)
         }.takeIf {
-            onDownloadChapter != null && selected.fastAny { it.downloadState != Download.State.DOWNLOADED }
+            onDownloadChapter != null && selected.toDownload().fastAny { it.downloadState != Download.State.DOWNLOADED }
         },
         onDeleteClicked = {
-            onMultiDeleteClicked(selected.fastMap { it.chapter })
+            onMultiDeleteClicked(selected.versionChapters())
         }.takeIf {
-            selected.fastAny { it.downloadState == Download.State.DOWNLOADED }
+            selected.fastAny { it.isAnyDownloaded }
         },
     )
 }
@@ -808,7 +811,8 @@ private fun LazyListScope.sharedChapterItems(
                 is ChapterList.MissingCount -> "missing-count-${item.id}"
                 is ChapterList.TrackerMark -> "tracker-mark"
                 is ChapterList.ReadFold -> "read-fold"
-                is ChapterList.Item -> "chapter-${item.id}"
+                is ChapterList.Item -> "chapter-${item.chapterKey}"
+                is ChapterList.Version -> "version-${item.item.id}"
             }
         },
         contentType = { _, item -> item::class },
@@ -830,14 +834,49 @@ private fun LazyListScope.sharedChapterItems(
                     modifier = SeriesRowPadding,
                 )
             }
+            is ChapterList.Version -> {
+                val version = item.item
+                SeriesVersionRow(
+                    chapter = version.chapter,
+                    date = relativeDateText(version.chapter.dateUpload),
+                    readProgress = version.chapter.lastPageRead
+                        .takeIf { !version.chapter.read && it > 0L }
+                        ?.let { stringResource(MR.strings.chapter_progress, it + 1) },
+                    selected = version.selected,
+                    shape = rows.shapeAt(index),
+                    showDownload = !manga.isLocal(),
+                    downloadEnabled = !isAnyChapterSelected,
+                    downloadStateProvider = { version.downloadState },
+                    downloadProgressProvider = { downloadProgressProvider(version.id) },
+                    onLongClick = {
+                        onChapterSelected(version, !version.selected, true)
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    },
+                    onClick = {
+                        onChapterItemClick(
+                            chapterItem = version,
+                            isAnyChapterSelected = isAnyChapterSelected,
+                            onToggleSelection = { onChapterSelected(version, !version.selected, false) },
+                            onChapterClicked = onChapterClicked,
+                        )
+                    },
+                    onDownloadClick = onDownloadChapter?.let { { action -> it(listOf(version), action) } },
+                    modifier = SeriesRowPadding,
+                )
+            }
             is ChapterList.Item -> {
                 val isNext = item.id == nextChapterId
                 SeriesChapterRow(
                     chapter = item.chapter,
+                    read = item.read,
+                    bookmark = item.bookmark,
+                    otherVersionCount = item.otherVersions.size,
+                    versionsExpanded = rows.isExpanded(item),
+                    onToggleVersions = { rows.onToggleVersions(item) },
                     showName = manga.displayMode != Manga.CHAPTER_DISPLAY_NUMBER,
                     date = relativeDateText(item.chapter.dateUpload),
                     readProgress = item.chapter.lastPageRead
-                        .takeIf { !item.chapter.read && it > 0L }
+                        .takeIf { !item.read && it > 0L }
                         ?.let {
                             stringResource(
                                 MR.strings.chapter_progress,
@@ -873,8 +912,9 @@ private fun LazyListScope.sharedChapterItems(
                             onChapterClicked = onChapterClicked,
                         )
                     },
+                    // The version the row shows, not the whole chapter
                     onDownloadClick = if (onDownloadChapter != null) {
-                        { onDownloadChapter(listOf(item), it) }
+                        { onDownloadChapter(listOf(item.copy(otherVersions = emptyList())), it) }
                     } else {
                         null
                     },

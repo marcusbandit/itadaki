@@ -8,7 +8,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.util.fastAny
-import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastMap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -48,7 +47,6 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.getNameForMangaInfo
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
-import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
@@ -76,6 +74,11 @@ import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.bandit.progress.TrackerProgress
+import mihon.bandit.series.groupedByChapter
+import mihon.bandit.series.isNoneQueuedOrDownloaded
+import mihon.bandit.series.nextUnread
+import mihon.bandit.series.selectedVersions
+import mihon.bandit.series.versionChapters
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.chapter.interactor.FilterChaptersForDownload
 import mihon.domain.source.interactor.UpdateMangaFromRemote
@@ -303,6 +306,8 @@ class MangaViewModel(
         // Composition would otherwise build these on first read, on the main thread, for every new state
         .onEach {
             val _ = it.processedChapters
+            val _ = it.unfilteredChapters
+            val _ = it.nextChapter
             val _ = it.chapterListItems
             val _ = it.isAnySelected
             val _ = it.selectedChapters
@@ -639,13 +644,13 @@ class MangaViewModel(
         chapterItem: ChapterList.Item,
         swipeAction: LibraryPreferences.ChapterSwipeAction,
     ) {
-        val chapter = chapterItem.chapter
+        val versions = chapterItem.versions.map { it.chapter }
         when (swipeAction) {
             LibraryPreferences.ChapterSwipeAction.ToggleRead -> {
-                markChaptersRead(listOf(chapter), !chapter.read)
+                markChaptersRead(versions, !chapterItem.read)
             }
             LibraryPreferences.ChapterSwipeAction.ToggleBookmark -> {
-                bookmarkChapters(listOf(chapter), !chapter.bookmark)
+                bookmarkChapters(versions, !chapterItem.bookmark)
             }
             LibraryPreferences.ChapterSwipeAction.Download -> {
                 val downloadAction: ChapterDownloadAction = when (chapterItem.downloadState) {
@@ -670,14 +675,14 @@ class MangaViewModel(
      * Returns the next unread chapter or null if everything is read.
      */
     fun getNextUnreadChapter(): Chapter? {
-        val successState = successState ?: return null
-        return successState.chapters.getNextUnread(successState.manga, successState.downloadedOnly)
+        return successState?.nextChapter?.chapter
     }
 
+    // One version of each chapter, and none of a chapter that has a version downloaded or queued already
     private fun getUnreadChapters(): List<Chapter> {
-        val chapterItems = if (skipFiltered) filteredChapters.orEmpty() else allChapters.orEmpty()
+        val chapterItems = if (skipFiltered) filteredChapters.orEmpty() else successState?.unfilteredChapters.orEmpty()
         return chapterItems
-            .filter { (chapter, dlStatus) -> !chapter.read && dlStatus == Download.State.NOT_DOWNLOADED }
+            .filter { !it.read && it.isNoneQueuedOrDownloaded }
             .map { it.chapter }
     }
 
@@ -688,10 +693,10 @@ class MangaViewModel(
     }
 
     private fun getBookmarkedChapters(): List<Chapter> {
-        val chapterItems = if (skipFiltered) filteredChapters.orEmpty() else allChapters.orEmpty()
+        val chapterItems = if (skipFiltered) filteredChapters.orEmpty() else successState?.unfilteredChapters.orEmpty()
         return chapterItems
-            .filter { (chapter, dlStatus) -> chapter.bookmark && dlStatus == Download.State.NOT_DOWNLOADED }
-            .map { it.chapter }
+            .filter { it.bookmark && it.isNoneQueuedOrDownloaded }
+            .map { item -> item.versions.first { it.chapter.bookmark }.chapter }
     }
 
     private fun startDownload(
@@ -775,10 +780,10 @@ class MangaViewModel(
 
     fun markPreviousChapterRead(pointer: Chapter) {
         val manga = successState?.manga ?: return
-        val chapters = filteredChapters.orEmpty().map { it.chapter }
+        val chapters = filteredChapters.orEmpty()
         val prevChapters = if (manga.sortDescending()) chapters.asReversed() else chapters
-        val pointerPos = prevChapters.indexOf(pointer)
-        if (pointerPos != -1) markChaptersRead(prevChapters.take(pointerPos), true)
+        val pointerPos = prevChapters.indexOfFirst { chapter -> chapter.versions.any { it.id == pointer.id } }
+        if (pointerPos != -1) markChaptersRead(prevChapters.take(pointerPos).versionChapters(), true)
     }
 
     /**
@@ -1012,14 +1017,20 @@ class MangaViewModel(
     ) {
         val chapters = successState?.processedChapters ?: return
         val selectedIndex = chapters.indexOfFirst { it.id == item.chapter.id }
-        if (selectedIndex < 0) return
-
         // Read from the ids, as the state catches up with a selection only after it's been made
         val selectedIds = HashSet(selectedChapterIds.value)
+        if (selectedIndex < 0) {
+            // A version unfolded below its chapter, picked on its own
+            if (chapters.none { chapter -> chapter.otherVersions.any { it.id == item.id } }) return
+            selectedIds.addOrRemove(item.id, selected)
+            selectedChapterIds.value = selectedIds
+            return
+        }
+
         if ((item.id in selectedIds) == selected) return
 
         val firstSelection = chapters.none { it.id in selectedIds }
-        selectedIds.addOrRemove(item.id, selected)
+        chapters[selectedIndex].versions.forEach { selectedIds.addOrRemove(it.id, selected) }
 
         if (selected && fromLongPress) {
             if (firstSelection) {
@@ -1039,7 +1050,7 @@ class MangaViewModel(
                     range = IntRange.EMPTY
                 }
 
-                range.forEach { selectedIds.add(chapters[it].id) }
+                range.forEach { index -> chapters[index].versions.forEach { selectedIds.add(it.id) } }
             }
         } else if (!fromLongPress) {
             if (!selected) {
@@ -1146,6 +1157,16 @@ class MangaViewModel(
                 chapters.applyFilters(manga).toList()
             }
 
+            /** One item per chapter, whatever the filters say. */
+            val unfilteredChapters by lazy {
+                chapters.groupedByChapter()
+            }
+
+            /** The chapter the page goes on with. */
+            val nextChapter by lazy {
+                processedChapters.nextUnread(manga.sortDescending())
+            }
+
             val chapterThumbnailRatio by lazy {
                 val ratios = chapters.mapNotNull { it.chapter.thumbnail?.aspectRatio }.sorted()
                 ratios.getOrNull(ratios.size / 2)?.coerceIn(0.5, 2.0)?.toFloat() ?: 1f
@@ -1155,12 +1176,13 @@ class MangaViewModel(
                 chapters.fastAny { it.selected }
             }
 
+            /** A chapter whose versions are all selected, or the versions picked on their own. */
             val selectedChapters by lazy {
-                processedChapters.fastFilter { it.selected }
+                processedChapters.selectedVersions()
             }
 
             val hasUnreadChapters by lazy {
-                processedChapters.fastAny { !it.chapter.read }
+                processedChapters.fastAny { !it.read }
             }
 
             val hasReadChapters by lazy {
@@ -1219,11 +1241,16 @@ class MangaViewModel(
                 val downloadedFilter = manga.downloadedFilter(downloadedOnly)
                 val bookmarkedFilter = manga.bookmarkedFilter
                 val chapterSort = getChapterSort(manga)
-                return asSequence()
-                    .filter { (chapter) -> applyFilter(unreadFilter) { !chapter.read } }
-                    .filter { (chapter) -> applyFilter(bookmarkedFilter) { chapter.bookmark } }
-                    .filter { applyFilter(downloadedFilter) { it.isDownloaded || isLocalManga } }
-                    .sortedWith { (chapter1), (chapter2) -> chapterSort(chapter1, chapter2) }
+                fun ChapterList.Item.matches(): Boolean {
+                    return applyFilter(unreadFilter) { !read } &&
+                        applyFilter(bookmarkedFilter) { bookmark } &&
+                        applyFilter(downloadedFilter) { isAnyDownloaded || isLocalManga }
+                }
+                // Sorted before grouping, so a chapter stands where its first version would, whichever one leads
+                return sortedWith { (chapter1), (chapter2) -> chapterSort(chapter1, chapter2) }
+                    .groupedByChapter(matches = { version -> version.matches() })
+                    .asSequence()
+                    .filter { it.matches() }
             }
         }
     }
@@ -1248,8 +1275,25 @@ sealed class ChapterList {
         val chapter: Chapter,
         val downloadState: Download.State,
         val selected: Boolean = false,
+        /** The chapter's versions by other scanlators, in source order. */
+        val otherVersions: List<Item> = emptyList(),
     ) : ChapterList() {
         val id = chapter.id
         val isDownloaded = downloadState == Download.State.DOWNLOADED
+
+        /** This version first, then the others. */
+        val versions: List<Item> = listOf(this) + otherVersions
+
+        /** Every version is the same chapter, so it's read when one of them is. */
+        val read = versions.any { it.chapter.read }
+        val bookmark = versions.any { it.chapter.bookmark }
+        val isAnyDownloaded = versions.any { it.isDownloaded }
+
+        /** Stays the same whichever version leads. */
+        val chapterKey = versions.minOf { it.id }
     }
+
+    /** A version of the chapter whose versions are unfolded above it. */
+    @Immutable
+    data class Version(val item: Item) : ChapterList()
 }

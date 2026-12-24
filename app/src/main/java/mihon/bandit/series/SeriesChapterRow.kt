@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +22,7 @@ import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,10 +109,18 @@ internal fun SeriesChapterHeader(
     }
 }
 
-/** A chapter with its number standing on its own. [isNext] is the one the page continues at. */
+/**
+ * A chapter with its number standing on its own, shown as one of its versions. [isNext] is the one the page continues
+ * at. [read] and [bookmark] are the whole chapter's, and the chip with the [otherVersionCount] unfolds the others.
+ */
 @Composable
 internal fun SeriesChapterRow(
     chapter: Chapter,
+    read: Boolean,
+    bookmark: Boolean,
+    otherVersionCount: Int,
+    versionsExpanded: Boolean,
+    onToggleVersions: () -> Unit,
     showName: Boolean,
     date: String,
     readProgress: String?,
@@ -135,8 +145,8 @@ internal fun SeriesChapterRow(
     val swipeActions = listOf(chapterSwipeStartAction, chapterSwipeEndAction).map { action ->
         getSwipeAction(
             action = action,
-            read = chapter.read,
-            bookmark = chapter.bookmark,
+            read = read,
+            bookmark = bookmark,
             downloadState = downloadStateProvider(),
             background = MaterialTheme.colorScheme.secondaryContainer,
             onSwipe = { onChapterSwipe(action) },
@@ -154,13 +164,13 @@ internal fun SeriesChapterRow(
             Row(
                 modifier = Modifier
                     .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                    .unreadState(chapter.read)
+                    .unreadState(read)
                     .heightIn(min = 64.dp)
                     .padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val textAlpha = if (chapter.read) DISABLED_ALPHA else 1f
+                val textAlpha = if (read) DISABLED_ALPHA else 1f
                 val number = chapterNumberLabel(chapter.chapterNumber)
                 if (number != null) {
                     Text(
@@ -186,12 +196,21 @@ internal fun SeriesChapterRow(
                 }
                 ChapterText(
                     chapter = chapter,
+                    read = read,
+                    bookmark = bookmark,
                     showName = showName,
                     date = date,
                     readProgress = readProgress,
                     alpha = textAlpha,
                     modifier = Modifier.weight(1f),
                 )
+                if (otherVersionCount > 0) {
+                    VersionsChip(
+                        count = otherVersionCount,
+                        expanded = versionsExpanded,
+                        onClick = onToggleVersions,
+                    )
+                }
                 if (showDownload) {
                     ChapterDownloadIndicator(
                         enabled = downloadEnabled,
@@ -208,6 +227,8 @@ internal fun SeriesChapterRow(
 @Composable
 private fun ChapterText(
     chapter: Chapter,
+    read: Boolean,
+    bookmark: Boolean,
     showName: Boolean,
     date: String,
     readProgress: String?,
@@ -228,7 +249,7 @@ private fun ChapterText(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (chapter.bookmark) {
+            if (bookmark) {
                 Icon(
                     imageVector = MaterialSymbols.RoundedFilled.Bookmark,
                     contentDescription = mokoStringResource(MR.strings.action_filter_bookmarked),
@@ -248,10 +269,101 @@ private fun ChapterText(
             Text(
                 text = details.joinToString(" • "),
                 style = MaterialTheme.typography.bodyMedium,
-                color = LocalContentColor.current.copy(alpha = if (chapter.read) DISABLED_ALPHA else 0.78f),
+                color = LocalContentColor.current.copy(alpha = if (read) DISABLED_ALPHA else 0.78f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+/** How many other versions a chapter has, and unfolds them below it. */
+@Composable
+private fun VersionsChip(count: Int, expanded: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier.minimumInteractiveComponentSize(),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 10.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = "+$count", style = MaterialTheme.typography.labelLarge)
+            Icon(
+                imageVector = MaterialSymbols.Rounded.KeyboardArrowDown,
+                contentDescription = mokoStringResource(
+                    if (expanded) MR.strings.manga_info_collapse else MR.strings.manga_info_expand,
+                ),
+                modifier = Modifier
+                    .size(20.dp)
+                    .rotate(if (expanded) 180f else 0f),
+            )
+        }
+    }
+}
+
+/** Where the text of a chapter row starts, past its number, so a version reads as part of the chapter above. */
+private val VersionTextStart = 64.dp
+
+/** One version of the chapter above it, by its scanlator, which opens that version. */
+@Composable
+internal fun SeriesVersionRow(
+    chapter: Chapter,
+    date: String,
+    readProgress: String?,
+    selected: Boolean,
+    shape: Shape,
+    showDownload: Boolean,
+    downloadEnabled: Boolean,
+    downloadStateProvider: () -> Download.State,
+    downloadProgressProvider: () -> Int,
+    onLongClick: () -> Unit,
+    onClick: () -> Unit,
+    onDownloadClick: ((ChapterDownloadAction) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val containerColor = if (selected) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    Surface(modifier = modifier, shape = shape, color = containerColor) {
+        Row(
+            modifier = Modifier
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .unreadState(chapter.read)
+                .heightIn(min = 48.dp)
+                .padding(start = VersionTextStart, end = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val alpha = if (chapter.read) DISABLED_ALPHA else 1f
+            if (chapter.bookmark) {
+                Icon(
+                    imageVector = MaterialSymbols.RoundedFilled.Bookmark,
+                    contentDescription = mokoStringResource(MR.strings.action_filter_bookmarked),
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(
+                text = listOfNotNull(chapter.scanlator ?: chapter.name, date, readProgress).joinToString(" • "),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalContentColor.current.copy(alpha = alpha),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (showDownload) {
+                ChapterDownloadIndicator(
+                    enabled = downloadEnabled,
+                    downloadStateProvider = downloadStateProvider,
+                    downloadProgressProvider = downloadProgressProvider,
+                    onClick = { onDownloadClick?.invoke(it) },
+                )
+            }
         }
     }
 }
