@@ -156,7 +156,10 @@ private fun ExtensionContent(
 ) {
     val context = LocalContext.current
     var notLoadedState by remember { mutableStateOf<Extension.NotLoaded?>(null) }
-    val installGranted = rememberRequestPackageInstallsPermissionState(initialValue = true)
+    // Known from the first frame, or the warning lands above a list that keeps its place and only its edge shows
+    val installGranted = rememberRequestPackageInstallsPermissionState(
+        initialValue = remember { context.packageManager.canRequestPackageInstalls() },
+    )
 
     FastScrollLazyColumn(
         contentPadding = contentPadding + topSmallPaddingValues,
