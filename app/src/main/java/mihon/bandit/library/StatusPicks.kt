@@ -65,12 +65,20 @@ class StatusPicks(
         if (updated != current) preference.set(updated)
     }
 
-    /** [picks] counted by chapters. Those that counted entries, from before the update or a restore, are saved so. */
+    /**
+     * [picks] counted by chapters. Those that counted entries, from before the update or a restore, are saved so, but
+     * ones whose series has no chapters yet, as in the middle of a restore, wait for a later read.
+     */
     private suspend fun countedByChapters(picks: Map<String, StatusPick>): Map<String, StatusPick> {
-        val byEntries = picks.filterValues { !it.countsChapters }
-        if (byEntries.isEmpty()) return picks
-        val converted = byEntries.mapValues { (key, pick) -> pick.countedByChapters(chaptersOf(key)) }
-        replace(byEntries, converted)
+        val converted = picks
+            .filterValues { !it.countsChapters }
+            .mapNotNull { (key, pick) ->
+                val chapters = chaptersOf(key).ifEmpty { return@mapNotNull null }
+                key to pick.countedByChapters(chapters)
+            }
+            .toMap()
+        if (converted.isEmpty()) return picks
+        replace(picks, converted)
         return picks + converted
     }
 

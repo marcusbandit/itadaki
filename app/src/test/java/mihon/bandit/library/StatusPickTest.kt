@@ -1,10 +1,17 @@
 package mihon.bandit.library
 
 import io.kotest.matchers.shouldBe
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import mihon.bandit.chapter.readChapterCount
 import org.junit.jupiter.api.Test
+import tachiyomi.core.common.preference.InMemoryPreferenceStore.InMemoryPreference
+import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.manga.model.Manga
 
 class StatusPickTest {
 
@@ -19,6 +26,7 @@ class StatusPickTest {
     )
     private val readEntries = chapters.count { it.read }.toLong()
     private val readChapters = chapters.readChapterCount()
+    private val pickByEntries = StatusPick(ReadingStatus.OnHold, readCount = readEntries)
 
     @Test
     fun `a pick that counted entries holds for exactly as long once it counts chapters`() {
@@ -57,6 +65,30 @@ class StatusPickTest {
             StatusPick(ReadingStatus.OnHold, readCount = 3, countsChapters = false)
         val saved = json.encodeToString(StatusPick(ReadingStatus.OnHold, readCount = 3, countsChapters = true))
         json.decodeFromString<StatusPick>(saved).countsChapters shouldBe true
+    }
+
+    @Test
+    fun `a pick waits for its series' chapters before it's counted by them`() = runTest {
+        val saved = InMemoryPreference("picks", null, mapOf("1 /paper-moons" to pickByEntries))
+        val getChapters = mockk<GetChaptersByMangaId> { coEvery { await(1, any()) } returns emptyList() }
+        val picks = StatusPicks(
+            preferenceStore = mockk {
+                every { getObjectFromString<Map<String, StatusPick>>(any(), any(), any(), any()) } returns saved
+            },
+            json = Json,
+            getMangaByUrlAndSourceId = mockk {
+                coEvery { await("/paper-moons", 1) } returns Manga.create().copy(id = 1)
+            },
+            getChaptersByMangaId = getChapters,
+        )
+
+        picks.getAll() shouldBe mapOf("1 /paper-moons" to pickByEntries)
+        saved.get() shouldBe mapOf("1 /paper-moons" to pickByEntries)
+
+        coEvery { getChapters.await(1, any()) } returns chapters
+        val byChapters = mapOf("1 /paper-moons" to pickByEntries.countedByChapters(chapters))
+        picks.getAll() shouldBe byChapters
+        saved.get() shouldBe byChapters
     }
 
     private fun chapter(id: Long, number: String, scanlator: String, order: Long, read: Boolean): Chapter {
