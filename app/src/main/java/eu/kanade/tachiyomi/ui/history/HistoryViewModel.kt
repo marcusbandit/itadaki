@@ -96,7 +96,8 @@ class HistoryViewModel(
                 .map { it.toHistoryUiModels() }
                 .flowOn(Dispatchers.Default)
         }
-        .stateIn(viewModelScope + subscriberGate, SharingStarted.Eagerly, emptyList())
+        // Null until loaded, so the screen doesn't show the empty state first
+        .stateIn<List<HistoryUiModel>?>(viewModelScope + subscriberGate, SharingStarted.Eagerly, null)
 
     val state: StateFlow<State> = combine(
         searchQuery,
