@@ -50,6 +50,8 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
 - On phones the tab bar floats over the page. A cover you tap grows into its series' page and shrinks back when you
   leave.
 - Covers show their titles below them unless you pick another display mode.
+- Pull to reload and loading screens show Material's shape-changing spinner. When you pull, it grows below the bar at
+  the top, in the page's colours.
 - Library updates run every 12 hours on any unmetered network by default, and skip only finished series.
 - The library's update button checks the sections and categories you pick, whatever the restrictions say. Press and hold
   it to pick them. Caught up and Hiatus are picked to begin with.
