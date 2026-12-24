@@ -72,7 +72,7 @@ fun LibraryTab() {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val hiatusIds by viewModel.hiatusIds.collectAsStateWithLifecycle()
 
-    val continueCard = continueReadingCard(wanted = state.searchQuery == null, enabled = !state.selectionMode)
+    val continueCard = continueReadingCard(wanted = state.searchQuery.isNullOrEmpty(), enabled = !state.selectionMode)
     val isLoading = state.isLoading || isContinueReadingLoading()
 
     val snackbarHostState = remember { SnackbarHostState() }

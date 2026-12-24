@@ -44,7 +44,7 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
   of itself. The large button goes on with the next chapter, or says when one is expected once you've read them all.
   Read chapters at the old end of the list fold into one row, unless a filter is on.
 - A card above the library's covers goes on with the series you last read, while it has something left to read. It
-  scrolls away with the covers.
+  scrolls away with the covers, and makes way for search results once you type.
 - Updates come in one card per day, with a series' new chapters in one row. The arrow lists them one by one. What you've
   read folds into one row at the end of its day, unless a filter is on.
 - On phones the tab bar floats over the page. A cover you tap grows into its series' page and shrinks back when you
