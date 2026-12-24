@@ -49,7 +49,8 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
   read folds into one row at the end of its day, unless a filter is on.
 - On phones the tab bar floats over the page. A cover you tap grows into its series' page and shrinks back when you
   leave.
-- Covers show their titles below them unless you pick another display mode.
+- Covers show their titles below them unless you pick another display mode, in the library and in sources.
+- Browse and the pages it opens have the library's tabs, chips and buttons.
 - Pull to reload and loading screens show Material's shape-changing spinner. When you pull, it grows below the bar at
   the top, in the page's colours.
 - Library updates run every 12 hours on any unmetered network by default, and skip only finished series.

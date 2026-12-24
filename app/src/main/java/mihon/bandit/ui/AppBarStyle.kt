@@ -34,3 +34,12 @@ internal fun MainTabStyle(content: @Composable () -> Unit) {
         content = content,
     )
 }
+
+/** Gives the app bars of pages opened from the main tabs the same buttons as the tabs, with their usual title. */
+@Composable
+internal fun PageStyle(content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalAppBarButtonColor provides MaterialTheme.colorScheme.surfaceContainerHigh,
+        content = content,
+    )
+}

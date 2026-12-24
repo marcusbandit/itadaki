@@ -44,6 +44,7 @@ import eu.kanade.tachiyomi.ui.stats.StatsScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import mihon.bandit.library.LibraryTabsScreen
 import mihon.bandit.library.MangaMenu
+import mihon.bandit.ui.PageStyle
 import mihon.bandit.ui.coverPage
 import mihon.feature.migration.config.MigrationConfigScreen
 import mihon.feature.migration.list.MigrationListScreen
@@ -83,7 +84,7 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
 
     entry<GlobalSearchRoute> { route ->
-        GlobalSearchScreen(route.searchQuery, route.extensionFilter)
+        PageStyle { GlobalSearchScreen(route.searchQuery, route.extensionFilter) }
     }
 
     entry<UpcomingRoute> {
@@ -92,35 +93,35 @@ fun EntryProviderScope<NavKey>.appEntries() {
 
     entry<BrowseSourceRoute> { route ->
         LocalAssistContentManager.current.Provide(route) {
-            BrowseSourceScreen(route.sourceId, route.listingQuery)
+            PageStyle { BrowseSourceScreen(route.sourceId, route.listingQuery) }
         }
     }
     entry<ExtensionDetailsRoute> { route ->
-        ExtensionDetailsScreen(route.pkgName)
+        PageStyle { ExtensionDetailsScreen(route.pkgName) }
     }
     entry<ExtensionFilterRoute> {
-        ExtensionFilterScreen()
+        PageStyle { ExtensionFilterScreen() }
     }
     entry<MigrateMangaRoute> { route ->
-        MigrateMangaScreen(route.sourceId)
+        PageStyle { MigrateMangaScreen(route.sourceId) }
     }
     entry<MigrateSearchRoute> { route ->
-        MigrateSearchScreen(route.mangaId)
+        PageStyle { MigrateSearchScreen(route.mangaId) }
     }
     entry<MigrateSourceSearchRoute> { route ->
-        MigrateSourceSearchScreen(route.currentMangaId, route.sourceId, route.query)
+        PageStyle { MigrateSourceSearchScreen(route.currentMangaId, route.sourceId, route.query) }
     }
     entry<MigrationConfigRoute> { route ->
-        MigrationConfigScreen(route.mangaIds)
+        PageStyle { MigrationConfigScreen(route.mangaIds) }
     }
     entry<MigrationListRoute> { route ->
-        MigrationListScreen(route.mangaIds, route.extraSearchQuery)
+        PageStyle { MigrationListScreen(route.mangaIds, route.extraSearchQuery) }
     }
     entry<SourcesFilterRoute> {
-        SourcesFilterScreen()
+        PageStyle { SourcesFilterScreen() }
     }
     entry<SourcePreferencesRoute> { route ->
-        SourcePreferencesScreen(route.sourceId)
+        PageStyle { SourcePreferencesScreen(route.sourceId) }
     }
 
     entry<CategoryRoute> {
@@ -169,7 +170,7 @@ fun EntryProviderScope<NavKey>.appEntries() {
         DebugInfoScreen()
     }
     entry<ExtensionStoresRoute> {
-        ExtensionStoresScreen()
+        PageStyle { ExtensionStoresScreen() }
     }
     entry<OpenSourceLicensesRoute> {
         OpenSourceLicensesScreen()
