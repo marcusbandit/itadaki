@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
+import mihon.bandit.chapter.oneVersionEach
 import mihon.bandit.library.ReadingSections
 import mihon.core.common.utils.mutate
 import mihon.core.metro.AppCoroutineScope
@@ -508,7 +509,11 @@ class LibraryViewModel(
     suspend fun getNextUnreadChapter(manga: Manga): Chapter? {
         val chapters = getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true)
         return withContext(Dispatchers.Default) {
-            chapters.getNextUnread(manga, preferences.downloadedOnly.get(), downloadManager)
+            chapters
+                .oneVersionEach(onlyUnread = true) {
+                    downloadManager.isChapterDownloaded(it.name, it.scanlator, it.url, manga.title, manga.source)
+                }
+                .getNextUnread(manga, preferences.downloadedOnly.get(), downloadManager)
         }
     }
 

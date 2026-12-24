@@ -27,6 +27,32 @@ class ContinueReadingTest {
         chapters(1L to false).nextAfter(9) shouldBe null
     }
 
+    @Test
+    fun `goes on in the scanlator last read and counts a chapter read when a version is`() {
+        val oneHarbor = version(1, "1", "Harbor")
+        val oneVellum = version(2, "1", "Vellum", isRead = true)
+        val twoHarbor = version(3, "2", "Harbor")
+        val twoVellum = version(4, "2", "Vellum")
+        val threeHarbor = version(5, "3", "Harbor", isRead = true)
+        val threeVellum = version(6, "3", "Vellum")
+        val four = version(7, "4", "Harbor")
+        val chapters = listOf(oneHarbor, oneVellum, twoHarbor, twoVellum, threeHarbor, threeVellum, four)
+
+        chapters.nextAfter(oneVellum.id) shouldBe twoVellum
+        chapters.nextAfter(twoHarbor.id) shouldBe twoHarbor
+        chapters.nextAfter(threeHarbor.id) shouldBe four
+    }
+
+    private fun version(id: Long, number: String, scanlator: String, isRead: Boolean = false): Chapter {
+        return Chapter.create().copy(
+            id = id,
+            number = number,
+            scanlators = listOf(scanlator),
+            sourceOrder = -id,
+            read = isRead,
+        )
+    }
+
     private fun chapters(vararg read: Pair<Long, Boolean>): List<Chapter> {
         return read.map { (id, isRead) -> Chapter.create().copy(id = id, read = isRead) }
     }

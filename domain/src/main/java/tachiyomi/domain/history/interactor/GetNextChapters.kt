@@ -1,6 +1,7 @@
 package tachiyomi.domain.history.interactor
 
 import dev.zacsweers.metro.Inject
+import mihon.bandit.chapter.oneVersionEach
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.service.getChapterSort
@@ -20,16 +21,13 @@ class GetNextChapters(
         return await(history.mangaId, history.chapterId, onlyUnread)
     }
 
-    suspend fun await(mangaId: Long, onlyUnread: Boolean = true): List<Chapter> {
-        val manga = getManga.await(mangaId) ?: return emptyList()
-        val chapters = getChaptersByMangaId.await(mangaId, applyScanlatorFilter = true)
-            .sortedWith(getChapterSort(manga, sortDescending = false))
-
-        return if (onlyUnread) {
-            chapters.filterNot { it.read }
-        } else {
-            chapters
-        }
+    /** One version of each chapter, preferring the ones [isDownloaded] says are there already. */
+    suspend fun await(
+        mangaId: Long,
+        onlyUnread: Boolean = true,
+        isDownloaded: (Chapter) -> Boolean = { false },
+    ): List<Chapter> {
+        return getChaptersInReadingOrder(mangaId).oneVersionEach(onlyUnread = onlyUnread, isDownloaded = isDownloaded)
     }
 
     suspend fun await(
@@ -37,7 +35,9 @@ class GetNextChapters(
         fromChapterId: Long,
         onlyUnread: Boolean = true,
     ): List<Chapter> {
-        val chapters = await(mangaId, onlyUnread)
+        val inReadingOrder = getChaptersInReadingOrder(mangaId)
+        val fromVersion = inReadingOrder.find { it.id == fromChapterId }
+        val chapters = inReadingOrder.oneVersionEach(current = fromVersion, onlyUnread = onlyUnread)
         val currChapterIndex = chapters.indexOfFirst { it.id == fromChapterId }
         val nextChapters = chapters.subList(max(0, currChapterIndex), chapters.size)
 
@@ -54,5 +54,11 @@ class GetNextChapters(
         } else {
             nextChapters.drop(1)
         }
+    }
+
+    private suspend fun getChaptersInReadingOrder(mangaId: Long): List<Chapter> {
+        val manga = getManga.await(mangaId) ?: return emptyList()
+        return getChaptersByMangaId.await(mangaId, applyScanlatorFilter = true)
+            .sortedWith(getChapterSort(manga, sortDescending = false))
     }
 }

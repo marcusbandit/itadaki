@@ -55,6 +55,9 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import mihon.bandit.chapter.groupVersions
+import mihon.bandit.chapter.isAnyRead
+import mihon.bandit.chapter.oneVersionEach
 import mihon.bandit.series.CoverTheme
 import mihon.bandit.series.chapterNumberLabel
 import mihon.bandit.series.knowCoverColor
@@ -90,9 +93,16 @@ internal fun isContinueReadingLoading(): Boolean {
     return state.isLoading
 }
 
-/** The chapter to go on with after [lastChapterId]: that one until it's finished, then the first unread one after it. */
+/**
+ * The chapter to go on with after [lastChapterId]: that one until it's finished, then the first unread one after it, in
+ * the version by the same scanlator where there is one. A chapter is read when one of its versions is.
+ */
 internal fun List<Chapter>.nextAfter(lastChapterId: Long): Chapter? {
-    return dropWhile { it.id != lastChapterId }.firstOrNull { !it.read }
+    val last = find { it.id == lastChapterId } ?: return null
+    val readIds = groupVersions().filter { it.isAnyRead }.flatten().mapTo(HashSet()) { it.id }
+    return oneVersionEach(current = last)
+        .dropWhile { it.id != lastChapterId }
+        .firstOrNull { it.id !in readIds }
 }
 
 /**
@@ -282,11 +292,12 @@ class ContinueReadingViewModel(
             getMangaWithChapters.subscribe(mangaId, applyScanlatorFilter = true).map { (manga, chapters) ->
                 val inReadingOrder = chapters.sortedWith(getChapterSort(manga, sortDescending = false))
                 val next = inReadingOrder.nextAfter(lastChapterId) ?: return@map null
+                val chapterVersions = chapters.groupVersions()
                 ContinueReading(
                     manga = manga,
                     chapter = next,
-                    readCount = chapters.count { it.read },
-                    chapterCount = chapters.size,
+                    readCount = chapterVersions.count { it.isAnyRead },
+                    chapterCount = chapterVersions.size,
                 )
             }
         }

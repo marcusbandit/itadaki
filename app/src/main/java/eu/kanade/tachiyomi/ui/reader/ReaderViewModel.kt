@@ -74,6 +74,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.bandit.chapter.groupVersions
+import mihon.bandit.chapter.isAnyRead
+import mihon.bandit.chapter.oneVersionEach
 import mihon.bandit.hidden.HiddenManga
 import mihon.core.metro.AppCoroutineScope
 import mihon.data.cache.ChapterCache
@@ -236,15 +239,17 @@ class ReaderViewModel(
 
         val selectedChapter = chapters.find { it.id == chapterId }
             ?: error("Requested chapter of id $chapterId not found in chapter list")
+        // A chapter is read when one of its versions is
+        val readIds = chapters.groupVersions().filter { it.isAnyRead }.flatten().mapTo(HashSet()) { it.id }
 
         val chaptersForReader = when {
             (readerPreferences.skipRead.get() || readerPreferences.skipFiltered.get()) -> {
                 val filteredChapters = chapters.filterNot {
                     when {
-                        readerPreferences.skipRead.get() && it.read -> true
+                        readerPreferences.skipRead.get() && it.id in readIds -> true
                         readerPreferences.skipFiltered.get() -> {
-                            (manga.unreadFilterRaw == Manga.CHAPTER_SHOW_READ && !it.read) ||
-                                (manga.unreadFilterRaw == Manga.CHAPTER_SHOW_UNREAD && it.read) ||
+                            (manga.unreadFilterRaw == Manga.CHAPTER_SHOW_READ && it.id !in readIds) ||
+                                (manga.unreadFilterRaw == Manga.CHAPTER_SHOW_UNREAD && it.id in readIds) ||
                                 (
                                     manga.downloadedFilterRaw == Manga.CHAPTER_SHOW_DOWNLOADED &&
                                         !downloadManager.isChapterDownloaded(
@@ -284,20 +289,32 @@ class ReaderViewModel(
         return chaptersForReader
             .sortedWith(getChapterSort(manga, sortDescending = false))
             .run {
-                if (readerPreferences.skipDupe.get()) {
-                    removeDuplicates(selectedChapter)
-                } else {
-                    this
-                }
-            }
-            .run {
                 if (basePreferences.downloadedOnly.get()) {
                     filterDownloaded(manga, downloadCache)
                 } else {
                     this
                 }
             }
+            // Next and previous go to the next chapter, not to another version of this one
+            .oneVersionEach(current = selectedChapter, isDownloaded = { isDownloaded(manga, it) })
+            .run {
+                if (readerPreferences.skipDupe.get()) {
+                    removeDuplicates(selectedChapter)
+                } else {
+                    this
+                }
+            }
             .map(::ReaderChapter)
+    }
+
+    private fun isDownloaded(manga: Manga, chapter: Chapter): Boolean {
+        return downloadManager.isChapterDownloaded(
+            chapter.name,
+            chapter.scanlator,
+            chapter.url,
+            manga.title,
+            manga.source,
+        )
     }
 
     private var incognitoMode: Boolean = false
