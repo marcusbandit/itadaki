@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SearchItemResult
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SearchViewModel
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SourceFilter
+import mihon.bandit.browse.rememberSearchResultsListState
 import mihon.bandit.browse.searchResults
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -71,6 +72,7 @@ internal fun GlobalSearchContent(
     fromSourceId: Long? = null,
 ) {
     LazyColumn(
+        state = rememberSearchResultsListState(),
         contentPadding = contentPadding + topSmallPaddingValues,
     ) {
         searchResults(

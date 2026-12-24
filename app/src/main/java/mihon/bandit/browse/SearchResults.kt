@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -24,7 +26,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +43,7 @@ import eu.kanade.presentation.browse.components.GlobalSearchCardRow
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SearchItemResult
 import eu.kanade.tachiyomi.util.system.LocaleHelper
+import kotlinx.coroutines.flow.first
 import mihon.bandit.ui.GroupHeader
 import mihon.bandit.ui.segment
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -116,6 +126,25 @@ internal fun LazyListScope.searchResults(
             )
         }
     }
+}
+
+/**
+ * The state for a list of [searchResults]. It holds the list at its top until the reader scrolls it, since the list
+ * would otherwise follow the first card down when that card moves to a later group.
+ */
+@Composable
+internal fun rememberSearchResultsListState(): LazyListState {
+    val state = rememberLazyListState()
+    var scrolled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state) {
+        snapshotFlow { state.isScrollInProgress }.first { it }
+        scrolled = true
+    }
+    val holdTop = !scrolled && !state.isScrollInProgress
+    SideEffect {
+        if (holdTop) state.requestScrollToItem(0)
+    }
+    return state
 }
 
 /**
