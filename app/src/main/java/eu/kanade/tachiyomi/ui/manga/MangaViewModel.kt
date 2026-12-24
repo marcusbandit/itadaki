@@ -209,6 +209,11 @@ class MangaViewModel(
 
     private var hasPromptedToAddBefore = false
 
+    // Until init has looked at the entry, a state for one that is about to be fetched says so already, rather than
+    // showing it as empty first
+    @Volatile
+    private var hasCheckedFetch = false
+
     private val defaultChapterFlagsJob = viewModelScope.launch {
         val manga = getMangaAndChapters.awaitManga(mangaId)
         if (!manga.favorite) {
@@ -288,7 +293,8 @@ class MangaViewModel(
             excludedScanlators = excludedScanlators,
             trackingCount = trackingCount,
             hasLoggedInTrackers = hasLoggedInTrackers,
-            isRefreshingData = isRefreshingData,
+            isRefreshingData = isRefreshingData ||
+                (!hasCheckedFetch && mangaAndChapters.run { !manga.initialized || chapters.isEmpty() }),
             dialog = dialog,
             hideMissingChapters = hideMissingChapters,
             downloadedOnly = downloadedOnly,
@@ -327,6 +333,9 @@ class MangaViewModel(
             val manga = loadedState.manga
             val needRefreshInfo = !manga.initialized
             val needRefreshChapter = loadedState.chapters.isEmpty()
+            // In this order, so no state in between shows the entry as not refreshing
+            if (needRefreshInfo || needRefreshChapter) isRefreshingData.value = true
+            hasCheckedFetch = true
 
             // Fetch info-chapters when needed
             if (needRefreshInfo || needRefreshChapter) {
