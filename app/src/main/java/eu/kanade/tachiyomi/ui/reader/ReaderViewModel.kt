@@ -243,13 +243,15 @@ class ReaderViewModel(
         val isLocalManga = manga.isLocal()
 
         // Next and previous go to the next chapter, not to another version of this one
-        return chapters
+        val picked = chapters
             .sortedWith(getChapterSort(manga, sortDescending = false))
             .pickedChapters(current = selectedChapter, isDownloaded = { isDownloaded(manga, it) }) { state ->
                 (!skipRead || !state.read) &&
                     (!skipFiltered || passesFilters(state)) &&
                     (!downloadedOnly || state.downloaded || isLocalManga)
             }
+        val versionsByLead = picked.associate { it.lead.id to it.versions }
+        return picked
             .map { it.lead }
             .run {
                 if (readerPreferences.skipDupe.get()) {
@@ -258,7 +260,10 @@ class ReaderViewModel(
                     this
                 }
             }
-            .map(::ReaderChapter)
+            .map { lead ->
+                val otherVersions = versionsByLead[lead.id].orEmpty().filter { it.id != lead.id }
+                ReaderChapter(lead, otherVersions)
+            }
     }
 
     private fun isDownloaded(manga: Manga, chapter: Chapter): Boolean {
@@ -384,7 +389,7 @@ class ReaderViewModel(
                 chapterToDownload = toDownload
                 it.copy(
                     viewerChapters = newChapters,
-                    bookmarked = newChapters.currChapter.chapter.bookmark,
+                    bookmarked = newChapters.currChapter.isBookmarked,
                 )
             }
         }
@@ -777,16 +782,14 @@ class ReaderViewModel(
      */
     fun toggleChapterBookmark() {
         val readerChapter = getCurrentChapter() ?: return
-        val bookmarked = !readerChapter.chapter.bookmark
+        val bookmarked = !readerChapter.isBookmarked
         readerChapter.update { it.copy(bookmark = bookmarked) }
+        readerChapter.updateOtherVersions { it.copy(bookmark = bookmarked) }
+        val versionIds = listOf(readerChapter.chapter.id) + readerChapter.otherVersions.map { it.id }
 
         // On Main so quick toggles are saved in order
         viewModelScope.launch {
-            updateChapter.await(
-                ChapterUpdate(readerChapter.chapter.id) {
-                    bookmark = bookmarked
-                },
-            )
+            updateChapter.awaitAll(versionIds.map { ChapterUpdate(it) { bookmark = bookmarked } })
         }
 
         mutableState.update {

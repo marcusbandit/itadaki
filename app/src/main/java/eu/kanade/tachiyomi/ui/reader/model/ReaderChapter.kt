@@ -7,6 +7,10 @@ import tachiyomi.domain.chapter.model.Chapter
 
 data class ReaderChapter(private val loadedChapter: Chapter) {
 
+    constructor(loadedChapter: Chapter, otherVersions: List<Chapter>) : this(loadedChapter) {
+        this.otherVersions = otherVersions
+    }
+
     /**
      * The chapter as it currently stands, which drifts from [loadedChapter] as the reader records
      * progress against it. Equality stays on the chapter it was loaded with, so a chapter held by
@@ -14,6 +18,14 @@ data class ReaderChapter(private val loadedChapter: Chapter) {
      */
     var chapter: Chapter = loadedChapter
         private set
+
+    /** The chapter's versions by other scanlators, as loaded, which share its bookmark. */
+    var otherVersions: List<Chapter> = emptyList()
+        private set
+
+    /** Bookmarked in any version. */
+    val isBookmarked: Boolean
+        get() = chapter.bookmark || otherVersions.any { it.bookmark }
 
     val stateFlow = MutableStateFlow<State>(State.Wait)
     var state: State
@@ -33,6 +45,10 @@ data class ReaderChapter(private val loadedChapter: Chapter) {
 
     fun update(transform: (Chapter) -> Chapter) {
         chapter = transform(chapter)
+    }
+
+    fun updateOtherVersions(transform: (Chapter) -> Chapter) {
+        otherVersions = otherVersions.map(transform)
     }
 
     fun ref() {
