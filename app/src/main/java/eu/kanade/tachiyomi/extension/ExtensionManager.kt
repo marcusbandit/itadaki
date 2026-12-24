@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
@@ -120,7 +121,11 @@ class ExtensionManager(
     init {
         scope.launch(Dispatchers.IO) {
             initialized.await()
-            hiddenExtensions.packages.drop(1).collect { updatePendingUpdatesCount() }
+            hiddenExtensions.concealed.drop(1).collect { updatePendingUpdatesCount() }
+        }
+        scope.launch(Dispatchers.IO) {
+            combine(loadedExtensionsFlow, hiddenExtensions.packages) { extensions, _ -> extensions }
+                .collect(hiddenExtensions::rememberSources)
         }
     }
 
@@ -432,7 +437,7 @@ class ExtensionManager(
 
     private fun updatePendingUpdatesCount() {
         val pendingUpdateCount = (loadedExtensionMapFlow.value.values + notLoadedExtensionMapFlow.value.values)
-            .count { it.hasUpdate && !hiddenExtensions.isHidden(it) }
+            .count { it.hasUpdate && !hiddenExtensions.isConcealed(it) }
         preferences.extensionUpdatesCount.set(pendingUpdateCount)
         if (pendingUpdateCount == 0) {
             extensionUpdateNotifier.dismiss()

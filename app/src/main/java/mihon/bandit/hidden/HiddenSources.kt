@@ -16,10 +16,11 @@ class HiddenSources(
     private val concealedIds: Flow<Set</* Source */ Long>> = combine(
         extensionManager.loadedExtensionsFlow,
         hiddenExtensions.concealed,
-    ) { extensions, concealedPackages ->
+        hiddenExtensions.concealedSources,
+    ) { extensions, concealedPackages, concealedSources ->
         extensions
             .filter { it.pkgName in concealedPackages }
-            .flatMapTo(HashSet()) { extension -> extension.sources.map { it.id } }
+            .flatMapTo(concealedSources.toHashSet()) { extension -> extension.sources.map { it.id } }
     }
 
     /** [sources] without the ones that nothing may show right now. */
@@ -31,6 +32,4 @@ class HiddenSources(
         val ids = concealedIds.first()
         return sources.filterNot { sourceId(it) in ids }
     }
-
-    suspend fun isConcealed(sourceId: Long): Boolean = sourceId in concealedIds.first()
 }

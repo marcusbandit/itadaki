@@ -36,7 +36,8 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
   Long-press the heart to change it later. Series added in incognito mode go to Hidden and get no status.
 - An extension with its Incognito mode switch on only shows in incognito mode. Outside it, the extension and its sources
   are missing from Browse, the extension list, global search, migration and extension updates, and what you read from
-  them is missing from History. A second switch, shown in incognito mode, hides an extension without that.
+  them is missing from History and the card above the library's covers. A second switch, shown in incognito mode, hides
+  an extension without that.
 - While a series has downloads, the download menu on its page starts with an entry that deletes them all, queued ones
   included.
 - A line in a series' chapter list marks how far its tracker says you've read, whichever scanlator's chapters are shown.

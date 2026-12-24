@@ -82,8 +82,6 @@ class HiddenManga(
         }
     }
 
-    suspend fun isConcealed(mangaId: Long): Boolean = concealed.first().any { it.id == mangaId }
-
     fun isHidden(manga: Manga): Boolean = isHidden(manga.source, manga.url)
 
     fun isHidden(sourceId: Long, url: String): Boolean = "$sourceId $url" in preference.get()

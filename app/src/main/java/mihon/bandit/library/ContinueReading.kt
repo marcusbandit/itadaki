@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import mihon.bandit.chapter.pickedChapters
+import mihon.bandit.hidden.HiddenExtensions
 import mihon.bandit.series.CoverTheme
 import mihon.bandit.series.chapterNumberLabel
 import mihon.bandit.series.knowCoverColor
@@ -266,6 +267,7 @@ private fun ContinueReadingCardContent(
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 class ContinueReadingViewModel(
     getHistory: GetHistory,
+    hiddenExtensions: HiddenExtensions,
     getMangaWithChapters: GetMangaWithChapters,
     preferenceStore: PreferenceStore,
     private val json: Json,
@@ -279,7 +281,8 @@ class ContinueReadingViewModel(
         deserializer = { runCatching { json.decodeFromString<KeptColor?>(it) }.getOrNull() },
     )
 
-    val state: StateFlow<ContinueReadingState> = getHistory.subscribe(query = "")
+    val state: StateFlow<ContinueReadingState> = hiddenExtensions
+        .concealHistory(getHistory.subscribe(query = ""))
         .map { history -> history.firstOrNull()?.let { it.mangaId to it.chapterId } }
         .distinctUntilChanged()
         .flatMapLatest { last ->

@@ -80,12 +80,10 @@ class HiddenMangaTest {
         val list = flowOf(listOf(first.id, second.id))
 
         hiddenManga.conceal(list) { it }.first() shouldBe listOf(second.id)
-        hiddenManga.isConcealed(first.id) shouldBe true
 
         incognitoMode.set(true)
         hiddenManga.conceal(list) { it }.first() shouldBe listOf(first.id, second.id)
         hiddenManga.conceal(list, evenInIncognito = true) { it }.first() shouldBe listOf(second.id)
-        hiddenManga.isConcealed(first.id) shouldBe false
     }
 
     @Test

@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -33,8 +34,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import logcat.LogPriority
-import mihon.bandit.hidden.HiddenManga
-import mihon.bandit.hidden.HiddenSources
+import mihon.bandit.hidden.HiddenExtensions
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
@@ -65,8 +65,7 @@ class HistoryViewModel(
     private val getCategories: GetCategories,
     private val getDuplicateLibraryManga: GetDuplicateLibraryManga,
     private val getHistory: GetHistory,
-    private val hiddenManga: HiddenManga,
-    private val hiddenSources: HiddenSources,
+    private val hiddenExtensions: HiddenExtensions,
     private val getManga: GetManga,
     private val getNextChapters: GetNextChapters,
     private val libraryPreferences: LibraryPreferences,
@@ -89,7 +88,7 @@ class HistoryViewModel(
 
     private val history = searchQuery
         .flatMapLatest { query ->
-            hiddenSources.conceal(getHistory.subscribe(query ?: "")) { it.coverData.sourceId }
+            subscribeToHistory(query ?: "")
                 .distinctUntilChanged()
                 .catch { error ->
                     logcat(LogPriority.ERROR, error)
@@ -126,12 +125,12 @@ class HistoryViewModel(
     }
 
     suspend fun getNextChapter(): Chapter? {
-        return getNextChapters.await(onlyUnread = false).firstOrNull()
-            ?.takeUnless { hiddenManga.isConcealed(it.mangaId) || isSourceConcealed(it.mangaId) }
+        val lastRead = subscribeToHistory(query = "").first().firstOrNull() ?: return null
+        return getNextChapters.await(lastRead.mangaId, lastRead.chapterId, onlyUnread = false).firstOrNull()
     }
 
-    private suspend fun isSourceConcealed(mangaId: Long): Boolean {
-        return getManga.await(mangaId)?.let { hiddenSources.isConcealed(it.source) } ?: false
+    private fun subscribeToHistory(query: String): Flow<List<HistoryWithRelations>> {
+        return hiddenExtensions.concealHistory(getHistory.subscribe(query))
     }
 
     fun getNextChapterForManga(mangaId: Long, chapterId: Long) {
