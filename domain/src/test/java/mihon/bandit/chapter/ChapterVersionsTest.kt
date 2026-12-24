@@ -1,0 +1,419 @@
+package mihon.bandit.chapter
+
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
+import tachiyomi.domain.chapter.model.Chapter
+
+class ChapterVersionsTest {
+
+    private var nextId = 1L
+
+    private fun chapter(
+        number: String?,
+        scanlator: String? = null,
+        order: Long = nextId,
+        volume: String? = null,
+        language: String? = null,
+        read: Boolean = false,
+        lastPageRead: Int = 0,
+        scanlators: List<String> = listOfNotNull(scanlator),
+    ): Chapter {
+        val id = nextId++
+        return Chapter.create().copy(
+            id = id,
+            mangaId = 1,
+            name = "Chapter $number",
+            number = number,
+            volume = volume,
+            language = language,
+            scanlators = scanlators,
+            sourceOrder = order,
+            read = read,
+            lastPageRead = lastPageRead,
+        )
+    }
+
+    private fun List<List<Chapter>>.ids() = map { versions -> versions.map { it.id } }
+
+    @Nested
+    inner class Grouping {
+
+        @Test
+        fun `different scanlators with the same number are one chapter`() {
+            val harbor = chapter("60", "Harbor")
+            val vellum = chapter("60", "Vellum")
+            val tidal = chapter("60", "Tidal")
+
+            listOf(harbor, vellum, tidal).groupVersions().ids() shouldBe listOf(listOf(harbor.id, vellum.id, tidal.id))
+        }
+
+        @Test
+        fun `one scanlator with a number twice has two chapters`() {
+            val seasonTwo = chapter("5", "Harbor")
+            val seasonOne = chapter("5", "Harbor")
+
+            listOf(seasonTwo, seasonOne).groupVersions().ids() shouldBe
+                listOf(listOf(seasonTwo.id), listOf(seasonOne.id))
+        }
+
+        @Test
+        fun `two entries without a scanlator are two chapters`() {
+            val first = chapter("5")
+            val second = chapter("5")
+            val blank = chapter("5", scanlators = listOf(" "))
+
+            listOf(first, second, blank).groupVersions().size shouldBe 3
+        }
+
+        @Test
+        fun `an entry without a scanlator is a version of one with a scanlator`() {
+            val unnamed = chapter("5")
+            val harbor = chapter("5", "Harbor")
+
+            listOf(unnamed, harbor).groupVersions().ids() shouldBe listOf(listOf(unnamed.id, harbor.id))
+        }
+
+        @Test
+        fun `entries without a known number are never versions`() {
+            val chapters = listOf(
+                chapter(null, "Harbor"),
+                chapter(null, "Vellum"),
+                chapter(Chapter.NAN, "Harbor"),
+                chapter(Chapter.NAN, "Vellum"),
+                chapter("-1", "Harbor"),
+                chapter("-1", "Vellum"),
+            )
+
+            chapters.groupVersions().size shouldBe 6
+        }
+
+        @Test
+        fun `different numbers are different chapters`() {
+            val five = chapter("5", "Harbor")
+            val fiveAndAHalf = chapter("5.5", "Vellum")
+            val fivePointZero = chapter("5.0", "Tidal")
+
+            listOf(five, fiveAndAHalf, fivePointZero).groupVersions().ids() shouldBe
+                listOf(listOf(five.id, fivePointZero.id), listOf(fiveAndAHalf.id))
+        }
+
+        @Test
+        fun `a letter suffix counts as its number`() {
+            val lettered = chapter("10a", "Harbor")
+            val decimal = chapter("10.1", "Vellum")
+
+            listOf(lettered, decimal).groupVersions().size shouldBe 1
+        }
+
+        @Test
+        fun `known volumes must agree`() {
+            val volumeOne = chapter("1", "Harbor", volume = "1")
+            val volumeTwo = chapter("1", "Vellum", volume = "2")
+            val noVolume = chapter("1", "Tidal")
+            val unknownVolume = chapter("1", "Ember", volume = Chapter.NAN)
+            val sameVolume = chapter("1", "Quill", volume = "01")
+
+            listOf(volumeOne, volumeTwo, noVolume, unknownVolume, sameVolume).groupVersions().ids() shouldBe listOf(
+                listOf(volumeOne.id, noVolume.id, unknownVolume.id, sameVolume.id),
+                listOf(volumeTwo.id),
+            )
+        }
+
+        @Test
+        fun `a version agrees with the volume the chapter already has`() {
+            val volumeThree = chapter("12", "Harbor", order = 0, volume = "3")
+            val noVolume = chapter("12", "Vellum", order = 1)
+            val volumeTwo = chapter("12", "Tidal", order = 2, volume = "2")
+
+            listOf(volumeThree, noVolume, volumeTwo).groupVersions().ids() shouldBe
+                listOf(listOf(volumeThree.id, noVolume.id), listOf(volumeTwo.id))
+        }
+
+        @Test
+        fun `known languages must agree`() {
+            val english = chapter("3", "Harbor", language = "en")
+            val spanish = chapter("3", "Vellum", language = "es")
+            val unknown = chapter("3", "Tidal")
+            val alsoEnglish = chapter("3", "Ember", language = "EN")
+
+            listOf(english, spanish, unknown, alsoEnglish).groupVersions().ids() shouldBe listOf(
+                listOf(english.id, unknown.id, alsoEnglish.id),
+                listOf(spanish.id),
+            )
+        }
+
+        @Test
+        fun `joint releases are versions only when they share no scanlator`() {
+            val joint = chapter("7", scanlators = listOf("Harbor", "Vellum"))
+            val harbor = chapter("7", "Harbor")
+            val tidal = chapter("7", "Tidal")
+
+            listOf(joint, harbor, tidal).groupVersions().ids() shouldBe
+                listOf(listOf(joint.id, tidal.id), listOf(harbor.id))
+        }
+
+        @Test
+        fun `scanlator names are compared regardless of case and spaces`() {
+            val first = chapter("8", "Harbor")
+            val second = chapter("8", " harbor ")
+
+            listOf(first, second).groupVersions().size shouldBe 2
+        }
+
+        @Test
+        fun `repeated numbers pair up by source order`() {
+            val harborNew = chapter("5", "Harbor", order = 0)
+            val vellumNew = chapter("5", "Vellum", order = 1)
+            val harborOld = chapter("5", "Harbor", order = 10)
+            val vellumOld = chapter("5", "Vellum", order = 11)
+
+            listOf(harborOld, vellumNew, harborNew, vellumOld).groupVersions().ids() shouldBe listOf(
+                listOf(harborOld.id, vellumOld.id),
+                listOf(vellumNew.id, harborNew.id),
+            )
+        }
+
+        @Test
+        fun `a scanlator with the number once goes with the first of the others`() {
+            val harborNew = chapter("5", "Harbor", order = 0)
+            val harborOld = chapter("5", "Harbor", order = 1)
+            val vellum = chapter("5", "Vellum", order = 2)
+            val tidal = chapter("5", "Tidal", order = 3)
+
+            listOf(harborNew, harborOld, vellum, tidal).groupVersions().ids() shouldBe
+                listOf(listOf(harborNew.id, vellum.id, tidal.id), listOf(harborOld.id))
+        }
+
+        @Test
+        fun `the same entries group the same way in any order`() {
+            val chapters = listOf(
+                chapter("1", "Harbor"),
+                chapter("1", "Vellum"),
+                chapter("2", "Harbor"),
+                chapter("2", "Harbor"),
+                chapter("2", "Tidal"),
+                chapter("3"),
+                chapter("3"),
+                chapter(null, "Vellum"),
+            )
+            val expected = chapters.groupVersions().map { it.toSet() }
+
+            listOf(chapters.reversed(), chapters.shuffled(kotlin.random.Random(4)), chapters.sortedBy { it.name })
+                .forEach { order -> order.groupVersions().map { it.toSet() } shouldContainExactlyInAnyOrder expected }
+        }
+
+        @Test
+        fun `chapters stand where their first version does`() {
+            val tenHarbor = chapter("10", "Harbor")
+            val nine = chapter("9", "Harbor")
+            val tenVellum = chapter("10", "Vellum")
+            val unnumbered = chapter(null)
+
+            listOf(nine, tenVellum, unnumbered, tenHarbor).groupVersions().ids() shouldBe listOf(
+                listOf(nine.id),
+                listOf(tenVellum.id, tenHarbor.id),
+                listOf(unnumbered.id),
+            )
+        }
+    }
+
+    @Nested
+    inner class Preference {
+
+        @Test
+        fun `a scanlator picked when there was a choice comes first`() {
+            val chapters = listOf(
+                chapter("1", "Harbor"),
+                chapter("1", "Vellum", read = true, lastPageRead = 20),
+                chapter("2", "Harbor"),
+                chapter("2", "Vellum"),
+                chapter("3", "Harbor"),
+            ).groupVersions()
+            val preference = ScanlatorPreference.of(chapters)
+
+            preference.rankOf(chapters[0][1].asVersion()) shouldBe 0
+            preference.rankOf(chapters[0][0].asVersion()) shouldBe 1
+        }
+
+        @Test
+        fun `half read counts as picked`() {
+            val chapters = listOf(
+                chapter("1", "Harbor"),
+                chapter("1", "Vellum", lastPageRead = 3),
+                chapter("2", "Harbor"),
+            ).groupVersions()
+
+            ScanlatorPreference.of(chapters).rankOf(chapters[0][1].asVersion()) shouldBe 0
+        }
+
+        @Test
+        fun `marking every version read picks none`() {
+            val chapters = listOf(
+                chapter("1", "Vellum", read = true),
+                chapter("1", "Harbor", read = true),
+                chapter("2", "Harbor"),
+            ).groupVersions()
+
+            ScanlatorPreference.of(chapters).rankOf(chapters[0][1].asVersion()) shouldBe 0
+        }
+
+        @Test
+        fun `a version read while another isn't is picked`() {
+            val chapters = listOf(
+                chapter("1", "Harbor"),
+                chapter("1", "Vellum", read = true),
+                chapter("2", "Harbor"),
+            ).groupVersions()
+
+            ScanlatorPreference.of(chapters).rankOf(chapters[0][1].asVersion()) shouldBe 0
+        }
+
+        @Test
+        fun `a chapter only one scanlator has is no choice`() {
+            val chapters = listOf(
+                chapter("1", "Vellum", read = true, lastPageRead = 9),
+                chapter("2", "Harbor"),
+                chapter("3", "Harbor"),
+            ).groupVersions()
+            val preference = ScanlatorPreference.of(chapters)
+
+            preference.rankOf(chapters[1].single().asVersion()) shouldBe 0
+        }
+
+        @Test
+        fun `without picks the scanlator with the most chapters comes first, then the first in source order`() {
+            val chapters = listOf(
+                chapter("1", "Tidal", order = 0),
+                chapter("1", "Vellum", order = 1),
+                chapter("1", "Harbor", order = 2),
+                chapter("2", "Harbor", order = 3),
+                chapter("2", "Vellum", order = 4),
+            ).groupVersions()
+            val preference = ScanlatorPreference.of(chapters)
+
+            preference.rankOf(chapters[0][1].asVersion()) shouldBe 0
+            preference.rankOf(chapters[0][2].asVersion()) shouldBe 1
+            preference.rankOf(chapters[0][0].asVersion()) shouldBe 2
+        }
+    }
+
+    @Nested
+    inner class Lead {
+
+        private val harbor = chapter("4", "Harbor", order = 2)
+        private val vellum = chapter("4", "Vellum", order = 1)
+        private val tidal = chapter("4", "Tidal", order = 0)
+        private val versions = listOf(harbor, vellum, tidal)
+
+        // Harbor has more chapters than the others
+        private val preference = ScanlatorPreference.of(listOf(versions, listOf(chapter("5", "Harbor"))))
+
+        @Test
+        fun `the preferred scanlator leads`() {
+            versions.leadVersion({ it.asVersion() }, preference) shouldBe harbor
+        }
+
+        @Test
+        fun `a downloaded version leads over the preferred scanlator`() {
+            versions.leadVersion({ it.asVersion() }, preference, isDownloaded = { it == tidal }) shouldBe tidal
+        }
+
+        @Test
+        fun `a half read version leads over a downloaded one`() {
+            val started = vellum.copy(lastPageRead = 5)
+
+            listOf(harbor, started, tidal).leadVersion({
+                it.asVersion()
+            }, preference, isDownloaded = { it == tidal }) shouldBe
+                started
+        }
+
+        @Test
+        fun `a read version leads over a downloaded one`() {
+            val finished = vellum.copy(read = true, lastPageRead = 5)
+
+            listOf(harbor, finished, tidal)
+                .leadVersion({ it.asVersion() }, preference, isDownloaded = { it == tidal }) shouldBe finished
+        }
+
+        @Test
+        fun `a half read version leads over a read one`() {
+            val finished = harbor.copy(read = true)
+            val started = vellum.copy(lastPageRead = 5)
+
+            listOf(finished, started, tidal).leadVersion({ it.asVersion() }, preference) shouldBe started
+        }
+
+        @Test
+        fun `a matching version leads over everything else`() {
+            val started = vellum.copy(lastPageRead = 5)
+
+            listOf(harbor, started, tidal).leadVersion({
+                it.asVersion()
+            }, preference, matches = { it == tidal }) shouldBe
+                tidal
+        }
+
+        @Test
+        fun `without anything else the first in source order leads`() {
+            versions.leadVersion({ it.asVersion() }, ScanlatorPreference(emptyList())) shouldBe tidal
+        }
+    }
+
+    @Nested
+    inner class OneVersionEach {
+
+        private val oneHarbor = chapter("1", "Harbor", order = 5)
+        private val oneVellum = chapter("1", "Vellum", order = 4)
+        private val twoVellum = chapter("2", "Vellum", order = 3)
+        private val twoHarbor = chapter("2", "Harbor", order = 2)
+        private val threeVellum = chapter("3", "Vellum", order = 1)
+        private val fourHarbor = chapter("4", "Harbor", order = 0)
+        private val inReadingOrder = listOf(oneHarbor, oneVellum, twoVellum, twoHarbor, threeVellum, fourHarbor)
+
+        @Test
+        fun `keeps to the scanlator being read`() {
+            inReadingOrder.oneVersionEach(current = oneVellum) shouldBe
+                listOf(oneVellum, twoVellum, threeVellum, fourHarbor)
+            inReadingOrder.oneVersionEach(current = oneHarbor) shouldBe
+                listOf(oneHarbor, twoHarbor, threeVellum, fourHarbor)
+        }
+
+        @Test
+        fun `takes the lead without a chapter being read`() {
+            val started = twoVellum.copy(lastPageRead = 2)
+            val chapters = listOf(oneHarbor, oneVellum, started, twoHarbor, threeVellum, fourHarbor)
+
+            // Vellum is the one being read, so it leads where nothing else decides
+            chapters.oneVersionEach() shouldBe listOf(oneVellum, started, threeVellum, fourHarbor)
+        }
+
+        @Test
+        fun `leaves out chapters with a read version`() {
+            val read = oneVellum.copy(read = true)
+            val chapters = listOf(oneHarbor, read, twoVellum, twoHarbor, threeVellum, fourHarbor)
+
+            chapters.oneVersionEach(onlyUnread = true) shouldBe listOf(twoVellum, threeVellum, fourHarbor)
+        }
+    }
+
+    @Test
+    fun `extra versions are counted per series`() {
+        fun row(mangaId: Long, chapter: Chapter) = chapter.copy(mangaId = mangaId).asVersion()
+        val rows = listOf(
+            row(1, chapter("1", "Harbor", read = true)),
+            row(1, chapter("1", "Vellum", read = true)),
+            row(1, chapter("1", "Tidal")),
+            row(1, chapter("2", "Harbor")),
+            row(1, chapter("2", "Vellum")),
+            row(1, chapter("3", "Harbor")),
+            row(1, chapter("3", "Harbor")),
+            row(2, chapter("1", "Harbor", read = true)),
+            row(2, chapter("1.5", "Vellum")),
+        )
+
+        rows.extraVersionsBySeries() shouldBe mapOf(1L to ExtraVersions(total = 3, read = 1))
+    }
+}
