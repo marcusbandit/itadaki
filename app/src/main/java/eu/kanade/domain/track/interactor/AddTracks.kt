@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.source.Source
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.bandit.chapter.pickedChapters
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.history.interactor.GetHistory
@@ -41,9 +42,11 @@ class AddTracks(
         // Update chapter progress if newer chapters marked read locally
         if (hasReadChapters) {
             val latestLocalReadChapterNumber = allChapters
-                .sortedBy { it.chapterNumber }
-                .takeWhile { it.read }
+                .pickedChapters()
+                .sortedBy { it.lead.chapterNumber }
+                .takeWhile { it.state.read }
                 .lastOrNull()
+                ?.lead
                 ?.chapterNumber ?: -1.0
 
             if (latestLocalReadChapterNumber > track.lastChapterRead) {

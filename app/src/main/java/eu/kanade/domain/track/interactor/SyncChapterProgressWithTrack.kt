@@ -6,6 +6,7 @@ import eu.kanade.domain.track.model.toDomainTrack
 import eu.kanade.tachiyomi.data.track.EnhancedTracker
 import eu.kanade.tachiyomi.data.track.Tracker
 import logcat.LogPriority
+import mihon.bandit.chapter.pickedChapters
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.UpdateChapter
@@ -31,15 +32,17 @@ class SyncChapterProgressWithTrack(
         }
 
         val sortedChapters = getChaptersByMangaId.await(mangaId)
-            .sortedBy { it.chapterNumber }
-            .filter { it.isRecognizedNumber }
+            .pickedChapters()
+            .sortedBy { it.lead.chapterNumber }
+            .filter { it.lead.isRecognizedNumber }
 
         val chapterUpdates = sortedChapters
+            .flatMap { it.versions }
             .filter { chapter -> chapter.chapterNumber <= remoteTrack.lastChapterRead && !chapter.read }
             .map { ChapterUpdate(it.id) { read = true } }
 
         // only take into account continuous reading
-        val localLastRead = sortedChapters.takeWhile { it.read }.lastOrNull()?.chapterNumber ?: 0F
+        val localLastRead = sortedChapters.takeWhile { it.state.read }.lastOrNull()?.lead?.chapterNumber ?: 0F
         val lastRead = max(remoteTrack.lastChapterRead, localLastRead.toDouble())
         val updatedTrack = remoteTrack.copy(lastChapterRead = lastRead).toDbTrack()
 
