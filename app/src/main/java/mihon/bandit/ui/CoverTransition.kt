@@ -5,6 +5,7 @@ import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -103,7 +104,7 @@ internal class CoverTransitions(private val sharedScope: SharedTransitionScope) 
     /**
      * Both covers keep their own size and are stretched to the moving bounds, as a cover laid out at another size
      * would load its image again and fade it in mid-flight. The arriving one fades in above the leaving one, which
-     * stays until then, so the two never show through each other. Both move alike, as a back gesture plays the
+     * stays whole below it, so the two never show through each other. Both move alike, as a back gesture plays the
      * close as far as it has gone, and a cover still moving would draw out the rest of it.
      */
     @Composable
@@ -124,7 +125,7 @@ internal class CoverTransitions(private val sharedScope: SharedTransitionScope) 
                 sharedContentState = rememberSharedContentState("cover-$mangaId"),
                 animatedVisibilityScope = visibilityScope,
                 enter = fadeIn(tween(ARRIVING_COVER_FADE_MILLIS)),
-                exit = fadeOut(snap(delayMillis = ARRIVING_COVER_FADE_MILLIS)),
+                exit = ExitTransition.None,
                 boundsTransform = BoundsTransform { _, _ -> boundsSpec },
                 resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillBounds),
                 // Above everything, or the page's buttons and rows, or the list around the cover, would cut it off
