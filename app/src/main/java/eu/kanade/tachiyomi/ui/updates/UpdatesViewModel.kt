@@ -226,7 +226,7 @@ class UpdatesViewModel(
             isLoading = items == null,
             hasActiveFilters = hasActiveFilters,
             items = items.orEmpty().map { item ->
-                val downloadState = downloads[item.update.chapterId]
+                val downloadState = downloads[item.downloadChapterId]
                 item.copy(
                     selected = item.update.chapterId in selectedIds,
                     downloadStateProvider = if (downloadState != null) {
@@ -234,6 +234,7 @@ class UpdatesViewModel(
                     } else {
                         item.downloadStateProvider
                     },
+                    downloadProgressProvider = { downloadProgress[item.downloadChapterId] ?: 0 },
                 )
             },
             dialog = dialog,
@@ -289,17 +290,22 @@ class UpdatesViewModel(
         viewModelScope.launch {
             when (action) {
                 ChapterDownloadAction.START -> {
-                    downloadChapters(items)
+                    // A chapter showing another version's download or place in the queue needs no second copy
+                    val missing = items.filter {
+                        it.downloadStateProvider() == Download.State.NOT_DOWNLOADED ||
+                            it.downloadStateProvider() == Download.State.ERROR
+                    }
+                    downloadChapters(missing)
                     if (items.any { it.downloadStateProvider() == Download.State.ERROR }) {
                         downloadManager.startDownloads()
                     }
                 }
                 ChapterDownloadAction.START_NOW -> {
                     // Each goes to the front of the queue, so the first chapter goes last
-                    items.asReversed().forEach { startDownloadingNow(it.update.chapterId) }
+                    items.asReversed().forEach { startDownloadingNow(it.downloadChapterId) }
                 }
                 ChapterDownloadAction.CANCEL -> {
-                    items.forEach { cancelDownload(it.update.chapterId) }
+                    items.forEach { cancelDownload(it.downloadChapterId) }
                 }
                 ChapterDownloadAction.DELETE -> {
                     deleteChapters(items)
@@ -570,6 +576,8 @@ data class UpdatesItem(
     val selected: Boolean = false,
     /** The chapter's versions by other scanlators, which marking it read or unread changes too. */
     val otherVersionIds: List<Long> = emptyList(),
+    /** The version whose download the update shows. */
+    val downloadChapterId: Long = update.chapterId,
 ) {
     val chapterIds: List<Long>
         get() = listOf(update.chapterId) + otherVersionIds

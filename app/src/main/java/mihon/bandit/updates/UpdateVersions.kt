@@ -56,22 +56,31 @@ internal fun List<UpdatesItem>.mergeVersions(
             )
             if (!keep(state)) return@mapNotNull null
             val lead = picker.pickLead(items, preferences.getValue(items.first().update.mangaId), keep = keep)
+            val shownDownloadId = shownDownload(lead.update.chapterId, downloadStates)
+            val shownDownloadState = downloadStates.getValue(shownDownloadId)
             lead.copy(
                 update = lead.update.copy(
                     read = state.read,
                     bookmark = state.bookmark,
                     dateFetch = items.minOf { it.update.dateFetch },
                 ),
-                // Shown as downloaded when another version is, so its copy can be deleted and no second one fetched
-                downloadStateProvider = {
-                    val leadState = downloadStates.getValue(lead.update.chapterId)
-                    val isOtherDownloaded = Download.State.DOWNLOADED in downloadStates.values
-                    if (leadState in NotThere && isOtherDownloaded) Download.State.DOWNLOADED else leadState
-                },
+                downloadStateProvider = { shownDownloadState },
                 otherVersionIds = chapter.map { it.key.id }.filter { it != lead.update.chapterId },
+                downloadChapterId = shownDownloadId,
             )
         }
         .sortedByDescending { it.update.dateFetch }
+}
+
+/**
+ * The version whose download a chapter shows: the one with [leadId], unless only another version is downloaded, or
+ * else queued. Then that copy can be deleted or its download followed and cancelled, and no second one is fetched.
+ */
+private fun shownDownload(leadId: Long, downloadStates: Map</* Chapter */ Long, Download.State>): Long {
+    if (downloadStates.getValue(leadId) !in NotThere) return leadId
+    val downloaded = downloadStates.entries.firstOrNull { it.value == Download.State.DOWNLOADED }
+    val queued = downloadStates.entries.firstOrNull { it.value in Queued }
+    return (downloaded ?: queued)?.key ?: leadId
 }
 
 /** Updates' chapter filters, judged on all of a chapter's versions. */

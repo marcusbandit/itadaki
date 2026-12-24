@@ -114,6 +114,24 @@ class UpdateVersionsTest {
     }
 
     @Test
+    fun `a chapter shows the download of another version in the queue`() {
+        val harbor = update(1, "Harbor", downloadState = Download.State.DOWNLOADING)
+        val vellum = update(2, "Vellum")
+        val versions = listOf(version(1, "60", "Harbor"), version(2, "60", "Vellum", lastPageRead = 3))
+        val unlistedQueued = { _: UpdatesWithRelations, _: Long -> Download.State.QUEUE }
+
+        // The half read version leads, and the download to follow or cancel is the other one's
+        val merged = listOf(harbor, vellum).mergeVersions(VersionCandidates(versions)).single()
+        merged.update.chapterId shouldBe 2
+        merged.downloadStateProvider() shouldBe Download.State.DOWNLOADING
+        merged.downloadChapterId shouldBe 1
+
+        val unlisted = listOf(vellum).mergeVersions(VersionCandidates(versions), downloadStateOf = unlistedQueued)
+        unlisted.single().downloadStateProvider() shouldBe Download.State.QUEUE
+        unlisted.single().downloadChapterId shouldBe 1
+    }
+
+    @Test
     fun `a chapter is unread again once every version is`() {
         val vellum = update(2, "Vellum")
         val read = listOf(version(1, "60", "Harbor", read = true), version(2, "60", "Vellum"))
@@ -168,6 +186,7 @@ class UpdateVersionsTest {
         dateFetch: Instant = today,
         downloaded: Boolean = false,
         lastPageRead: Int = 0,
+        downloadState: Download.State = if (downloaded) Download.State.DOWNLOADED else Download.State.NOT_DOWNLOADED,
     ) =
         UpdatesItem(
             update = UpdatesWithRelations(
@@ -184,9 +203,7 @@ class UpdateVersionsTest {
                 dateFetch = dateFetch,
                 coverData = MangaCover(1, 0, true, null, null),
             ),
-            downloadStateProvider = {
-                if (downloaded) Download.State.DOWNLOADED else Download.State.NOT_DOWNLOADED
-            },
+            downloadStateProvider = { downloadState },
             downloadProgressProvider = { 0 },
         )
 }
