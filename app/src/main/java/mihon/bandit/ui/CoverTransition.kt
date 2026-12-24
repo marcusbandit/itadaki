@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavEntryDecorator
@@ -52,13 +53,18 @@ internal class CoverTransitions(private val sharedScope: SharedTransitionScope) 
     /** The entry of the page that grew out of [origin], for [onPop] to know it by. */
     private var pageKey: Any? = null
 
-    fun open(place: String, mangaId: Long) {
-        origin = Origin(place, mangaId)
+    fun open(place: String, mangaId: Long, corner: Dp) {
+        origin = Origin(place, mangaId, corner)
     }
 
-    fun isOrigin(place: String, mangaId: Long): Boolean = origin == Origin(place, mangaId)
+    fun isOrigin(place: String, mangaId: Long): Boolean {
+        return origin?.let { it.place == place && it.mangaId == mangaId } ?: false
+    }
 
     fun isOpen(mangaId: Long): Boolean = origin?.mangaId == mangaId
+
+    /** The corner radius of the cover the page of [mangaId] grew out of. */
+    fun originCorner(mangaId: Long): Dp? = origin?.takeIf { it.mangaId == mangaId }?.corner
 
     fun onShown(entry: NavEntry<*>) {
         if (isPage(entry)) pageKey = entry.contentKey
@@ -92,12 +98,12 @@ internal class CoverTransitions(private val sharedScope: SharedTransitionScope) 
                 boundsTransform = BoundsTransform { _, _ -> boundsSpec },
                 // The page's own cover belongs behind its title, while a list would cut the returning one off
                 renderInOverlayDuringTransition = !isPage,
-                clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(20.dp)),
+                clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(origin?.corner ?: 0.dp)),
             )
         }
     }
 
-    private data class Origin(val place: String, val mangaId: Long)
+    private data class Origin(val place: String, val mangaId: Long, val corner: Dp)
 }
 
 private val LocalCoverTransitions = staticCompositionLocalOf<CoverTransitions?> { null }
@@ -158,12 +164,21 @@ internal fun Modifier.coverTarget(mangaId: Long): Modifier {
     return with(transitions) { shared(mangaId, visibility, isPage = true) }
 }
 
-/** To be called when a tap on the cover opens the page of [mangaId]. */
+/**
+ * The corner radius of the cover at the top of the page of [mangaId]: the one of the cover it grew out of, so neither
+ * jumps when one turns into the other, or [default].
+ */
 @Composable
-internal fun rememberCoverOpener(mangaId: Long): () -> Unit {
+internal fun coverTargetCorner(mangaId: Long, default: Dp): Dp {
+    return LocalCoverTransitions.current?.originCorner(mangaId) ?: default
+}
+
+/** To be called when a tap on the cover, drawn with [corner] radius, opens the page of [mangaId]. */
+@Composable
+internal fun rememberCoverOpener(mangaId: Long, corner: Dp): () -> Unit {
     val transitions = LocalCoverTransitions.current
     val place = LocalCoverPlace.current
-    return remember(transitions, place, mangaId) {
-        { if (place != null) transitions?.open(place, mangaId) }
+    return remember(transitions, place, mangaId, corner) {
+        { if (place != null) transitions?.open(place, mangaId, corner) }
     }
 }

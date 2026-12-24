@@ -64,7 +64,8 @@ private val ContinueReadingButtonIconSizeLarge = 20.dp
 private val ContinueReadingButtonGridPadding = 6.dp
 private val ContinueReadingButtonListSpacing = 8.dp
 
-private val GridCoverShape = RoundedCornerShape(20.dp)
+private val GridCoverCorner = 20.dp
+private val GridCoverShape = RoundedCornerShape(GridCoverCorner)
 
 /** Follows [GridCoverShape] at the item's padding around the cover. */
 private val GridItemShape = RoundedCornerShape(24.dp)
@@ -87,7 +88,7 @@ fun MangaCompactGridItem(
     coverBadgeStart: @Composable (RowScope.() -> Unit)? = null,
     coverBadgeEnd: @Composable (RowScope.() -> Unit)? = null,
 ) {
-    val openCover = rememberCoverOpener(coverData.mangaId)
+    val openCover = rememberCoverOpener(coverData.mangaId, GridCoverCorner)
     GridItemSelectable(
         isSelected = isSelected,
         onClick = {
@@ -199,7 +200,7 @@ fun MangaComfortableGridItem(
     coverBadgeEnd: (@Composable RowScope.() -> Unit)? = null,
     onClickContinueReading: (() -> Unit)? = null,
 ) {
-    val openCover = rememberCoverOpener(coverData.mangaId)
+    val openCover = rememberCoverOpener(coverData.mangaId, GridCoverCorner)
     GridItemSelectable(
         isSelected = isSelected,
         onClick = {

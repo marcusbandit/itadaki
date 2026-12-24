@@ -63,15 +63,18 @@ import mihon.bandit.progress.scrollToTrackerMarkAction
 import mihon.bandit.series.NextChapterShape
 import mihon.bandit.series.ReadFoldRow
 import mihon.bandit.series.SeriesActions
+import mihon.bandit.series.SeriesBarFadeDistance
 import mihon.bandit.series.SeriesChapterHeader
 import mihon.bandit.series.SeriesChapterRow
+import mihon.bandit.series.SeriesCoverWidth
+import mihon.bandit.series.SeriesCoverWidthLarge
 import mihon.bandit.series.SeriesHeader
 import mihon.bandit.series.SeriesRowPadding
 import mihon.bandit.series.SeriesRows
 import mihon.bandit.series.isCaughtUp
 import mihon.bandit.series.nextChapterId
 import mihon.bandit.series.rememberSeriesRows
-import mihon.bandit.series.titleScrollDistance
+import mihon.bandit.series.seriesBarBackground
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.domain.chapter.model.Chapter
@@ -298,12 +301,19 @@ private fun MangaScreenSmallImpl(
             val isFirstItemVisible by remember {
                 derivedStateOf { chapterListState.firstVisibleItemIndex == 0 }
             }
-            val titleScrollDistance = titleScrollDistance()
+            val barFadeDistance = with(LocalDensity.current) { SeriesBarFadeDistance.toPx() }
             val titleAlpha by animateFloatAsState(
                 if (!isFirstItemVisible) 1f else 0f,
                 label = "Top Bar Title",
             )
             MangaToolbar(
+                modifier = Modifier.seriesBarBackground {
+                    if (isFirstItemVisible) {
+                        chapterListState.firstVisibleItemScrollOffset / barFadeDistance
+                    } else {
+                        1f
+                    }
+                },
                 title = state.manga.title,
                 hasFilters = state.filterActive,
                 navigateUp = navigateUp,
@@ -320,13 +330,7 @@ private fun MangaScreenSmallImpl(
                 onSelectAll = { onAllChapterSelected(true) },
                 onInvertSelection = { onInvertSelection() },
                 titleAlphaProvider = { titleAlpha },
-                backgroundAlphaProvider = {
-                    if (isFirstItemVisible) {
-                        (chapterListState.firstVisibleItemScrollOffset / titleScrollDistance).coerceAtMost(1f)
-                    } else {
-                        1f
-                    }
-                },
+                backgroundAlphaProvider = { 0f },
             )
         },
         bottomBar = {
@@ -392,6 +396,7 @@ private fun MangaScreenSmallImpl(
                     ) {
                         SeriesHeader(
                             appBarPadding = topPadding,
+                            coverWidth = SeriesCoverWidth,
                             manga = state.manga,
                             source = remember { state.source },
                             sourceName = state.sourceName,
@@ -551,12 +556,14 @@ fun MangaScreenLargeImpl(
             val isTitleGone by remember {
                 derivedStateOf { infoScrollState.value > with(density) { 240.dp.roundToPx() } }
             }
-            val titleScrollDistance = titleScrollDistance()
+            val barFadeDistance = with(density) { SeriesBarFadeDistance.toPx() }
             val isListScrolled by remember { derivedStateOf { chapterListState.canScrollBackward } }
             val titleAlpha by animateFloatAsState(if (isTitleGone) 1f else 0f, label = "Top Bar Title")
             val listAlpha by animateFloatAsState(if (isListScrolled) 1f else 0f, label = "Top Bar Background")
             MangaToolbar(
-                modifier = Modifier.onSizeChanged { topBarHeight = it.height },
+                modifier = Modifier
+                    .onSizeChanged { topBarHeight = it.height }
+                    .seriesBarBackground { maxOf(listAlpha, infoScrollState.value / barFadeDistance) },
                 title = state.manga.title,
                 hasFilters = state.filterActive,
                 navigateUp = navigateUp,
@@ -573,9 +580,7 @@ fun MangaScreenLargeImpl(
                 onSelectAll = { onAllChapterSelected(true) },
                 onInvertSelection = { onInvertSelection() },
                 titleAlphaProvider = { titleAlpha },
-                backgroundAlphaProvider = {
-                    maxOf(listAlpha, (infoScrollState.value / titleScrollDistance).coerceAtMost(1f))
-                },
+                backgroundAlphaProvider = { 0f },
             )
         },
         bottomBar = {
@@ -619,6 +624,7 @@ fun MangaScreenLargeImpl(
                     ) {
                         SeriesHeader(
                             appBarPadding = contentPadding.calculateTopPadding(),
+                            coverWidth = SeriesCoverWidthLarge,
                             manga = state.manga,
                             source = remember { state.source },
                             sourceName = state.sourceName,

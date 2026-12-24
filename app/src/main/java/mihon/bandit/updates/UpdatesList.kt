@@ -62,6 +62,8 @@ import tachiyomi.presentation.core.components.material.SECONDARY_ALPHA
 import tachiyomi.presentation.core.i18n.pluralStringResource as mokoPluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource as mokoStringResource
 
+private val CoverCorner = 14.dp
+
 @Immutable
 internal data class UpdatesListState(val rows: List<UpdateRow>, val onToggle: (UpdateRow) -> Unit)
 
@@ -187,7 +189,7 @@ private fun SeriesUpdateRow(
     modifier: Modifier = Modifier,
 ) {
     val first = row.items.first().update
-    val openCover = rememberCoverOpener(first.mangaId)
+    val openCover = rememberCoverOpener(first.mangaId, CoverCorner)
     val isRead = row.items.all { it.update.read }
     UpdateSurface(isSelected = row.items.all { it.selected }, shape = shape, modifier = modifier) {
         Row(
@@ -203,7 +205,7 @@ private fun SeriesUpdateRow(
                     .coverOrigin(first.mangaId)
                     .alpha(if (isRead) SECONDARY_ALPHA else 1f),
                 data = first.coverData,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(CoverCorner),
                 onClick = onClickCover?.let {
                     {
                         openCover()

@@ -40,9 +40,9 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
   included.
 - A line in a series' chapter list marks how far its tracker says you've read, whichever scanlator's chapters are shown.
   The flag at the top scrolls to it.
-- A series' page takes its colours from its cover, which fills the top of the page. The large button goes on with the
-  next chapter, or says when one is expected once you've read them all. Read chapters at the old end of the list fold
-  into one row, unless a filter is on.
+- A series' page takes its colours from its cover, which shows whole at the top, beside the title, on a blurred copy
+  of itself. The large button goes on with the next chapter, or says when one is expected once you've read them all.
+  Read chapters at the old end of the list fold into one row, unless a filter is on.
 - A card above the library's covers goes on with the series you last read, while it has something left to read. It
   scrolls away with the covers.
 - Updates come in one card per day, with a series' new chapters in one row. The arrow lists them one by one. What you've

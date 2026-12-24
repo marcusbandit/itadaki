@@ -66,6 +66,8 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import kotlin.time.Duration.Companion.seconds
 
+private val CoverCorner = 16.dp
+
 /** The series last read, and the [chapter] to go on with. */
 @Immutable
 data class ContinueReading(val manga: Manga, val chapter: Chapter, val readCount: Int, val chapterCount: Int)
@@ -88,7 +90,7 @@ internal fun continueReadingCard(wanted: Boolean, enabled: Boolean): (@Composabl
     val context = LocalContext.current
     return {
         val mangaId = continueReading.manga.id
-        val openCover = rememberCoverOpener(mangaId)
+        val openCover = rememberCoverOpener(mangaId, CoverCorner)
         ContinueReadingCard(
             continueReading = continueReading,
             enabled = enabled,
@@ -141,7 +143,7 @@ private fun ContinueReadingCard(
                         .size(width = 64.dp, height = 96.dp)
                         .coverOrigin(manga.id),
                     data = manga.asMangaCover(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(CoverCorner),
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
