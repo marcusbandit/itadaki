@@ -29,6 +29,8 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.domain.base.BasePreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import mihon.bandit.chapter.groupVersions
+import mihon.bandit.chapter.readChapterCount
 import mihon.bandit.hidden.HiddenManga
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.preference.CheckboxState
@@ -204,8 +206,8 @@ class StatusChoiceViewModel(
         return LibraryManga(
             manga = manga,
             categories = getCategories.await(manga.id).map { it.id },
-            totalChapters = chapters.size.toLong(),
-            readCount = chapters.count { it.read }.toLong(),
+            totalChapters = chapters.groupVersions().size.toLong(),
+            readCount = chapters.readChapterCount(),
             bookmarkCount = 0,
             latestUpload = null,
             chapterFetchedAt = null,

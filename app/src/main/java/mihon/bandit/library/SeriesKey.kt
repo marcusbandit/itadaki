@@ -6,3 +6,9 @@ import tachiyomi.domain.manga.model.Manga
 fun seriesKey(manga: Manga): String = seriesKey(manga.source, manga.url)
 
 fun seriesKey(sourceId: Long, url: String): String = "$sourceId $url"
+
+/** The source id and url that [key] names. */
+fun seriesOf(key: String): Pair<Long, String>? {
+    val sourceId = key.substringBefore(' ').toLongOrNull() ?: return null
+    return sourceId to key.substringAfter(' ')
+}

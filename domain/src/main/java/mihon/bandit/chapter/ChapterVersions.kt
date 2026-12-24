@@ -339,6 +339,9 @@ fun List<Chapter>.pickedChapters(
     return VersionPicker<Chapter>({ it.asVersion() }, isDownloaded, isQueued).chapters(this, current, keep)
 }
 
+/** How many chapters of a series' whole list are read, in any version. */
+fun List<Chapter>.readChapterCount(): Long = groupVersions().count { versions -> versions.any { it.read } }.toLong()
+
 /**
  * The chapters of [added] that the series, whose whole list this is, had no version of before, one version each: a
  * new version of a chapter it already had is no new chapter.

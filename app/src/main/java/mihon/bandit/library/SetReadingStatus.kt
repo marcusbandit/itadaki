@@ -15,6 +15,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.bandit.chapter.readChapterCount
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.manga.interactor.GetManga
@@ -48,7 +49,7 @@ class SetReadingStatus(
         val lookupErrors = mutableListOf<Exception>()
         mangaList.forEach { manga ->
             if (tracksOf(manga.id).isEmpty()) {
-                statusPicks.set(manga, StatusPick(status, readCount = readCount(manga.id)))
+                statusPicks.set(manga, StatusPick(status, readCount = readCount(manga.id), countsChapters = true))
                 val errors = link(manga)
                 lookupErrors += errors
                 if (errors.isEmpty() && tracksOf(manga.id).isEmpty()) notFound += manga
@@ -86,7 +87,7 @@ class SetReadingStatus(
     /** Carries the status picked for [from], if it still holds, over to [to], whose chapters may count differently. */
     suspend fun onMigrate(from: Manga, to: Manga) {
         val pick = currentPick(from) ?: return
-        statusPicks.set(to, pick.copy(readCount = readCount(to.id)))
+        statusPicks.set(to, StatusPick(pick.status, readCount = readCount(to.id), countsChapters = true))
     }
 
     private suspend fun currentPick(manga: Manga): StatusPick? {
@@ -136,7 +137,7 @@ class SetReadingStatus(
     }
 
     private suspend fun readCount(mangaId: Long): Long {
-        return getChaptersByMangaId.await(mangaId, applyScanlatorFilter = true).count { it.read }.toLong()
+        return getChaptersByMangaId.await(mangaId, applyScanlatorFilter = true).readChapterCount()
     }
 
     /** Enhanced trackers mirror read progress, so they take no status from the reader. */

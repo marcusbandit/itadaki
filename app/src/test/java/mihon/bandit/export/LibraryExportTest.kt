@@ -118,7 +118,7 @@ class LibraryExportTest {
             every { isHidden(10, "/series/1") } returns true
         },
         statusPicks = mockk {
-            every { getAll() } returns mapOf("10 /series/1" to StatusPick(ReadingStatus.OnHold, readCount = 1))
+            coEvery { getAll() } returns mapOf("10 /series/1" to StatusPick(ReadingStatus.OnHold, readCount = 1))
         },
     )
 
