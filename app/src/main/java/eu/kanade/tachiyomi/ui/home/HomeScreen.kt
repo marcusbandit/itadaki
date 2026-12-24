@@ -238,6 +238,8 @@ fun HomeScreen() {
             }
             is TabEvent.More -> TopLevelRoute.More
         }
+        // A tab in selection mode hides the bar and only shows it again once its selection ends
+        if (route != tabNavigator.current) isFloatingBarVisible = true
         tabNavigator.replaceAll(route)
 
         if (it is TabEvent.Library && it.mangaIdToOpen != null) {
