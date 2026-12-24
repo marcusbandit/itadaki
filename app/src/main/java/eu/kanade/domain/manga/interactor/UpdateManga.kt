@@ -5,6 +5,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import mihon.bandit.hidden.HiddenManga
+import mihon.bandit.library.HiatusStore
 import tachiyomi.domain.manga.interactor.FetchInterval
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
@@ -17,16 +18,19 @@ class UpdateManga(
     private val mangaRepository: MangaRepository,
     private val fetchInterval: FetchInterval,
     private val hiddenManga: HiddenManga,
+    private val hiatusStore: HiatusStore,
 ) {
 
     @IgnorableReturnValue
     suspend fun await(mangaUpdate: MangaUpdate): Boolean {
         hiddenManga.onUpdate(mangaUpdate)
+        hiatusStore.onUpdate(listOf(mangaUpdate))
         return mangaRepository.update(mangaUpdate)
     }
 
     @IgnorableReturnValue
     suspend fun awaitAll(mangaUpdates: List<MangaUpdate>): Boolean {
+        hiatusStore.onUpdate(mangaUpdates)
         return mangaRepository.updateAll(mangaUpdates)
     }
 

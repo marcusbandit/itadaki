@@ -11,6 +11,7 @@ import kotlinx.serialization.json.Json
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.manga.interactor.GetManga
+import tachiyomi.domain.manga.model.MangaUpdate
 
 /**
  * The [HiatusRecord]s by [seriesKey]. They're kept in a preference that goes into backups, so they still hold after a
@@ -58,6 +59,17 @@ class HiatusStore(
     suspend fun update(transform: (Map<String, HiatusRecord>) -> Map<String, HiatusRecord>) {
         moveLegacyRecords()
         write(transform)
+    }
+
+    /**
+     * Forgets the records of the series [updates] take out of the library, so one added back later starts afresh.
+     * Only the reader takes series out this way; a restore doesn't.
+     */
+    suspend fun onUpdate(updates: List<MangaUpdate>) {
+        val removedKeys = updates
+            .filter { it.isSet(MangaUpdate::favoriteAt) && it.favoriteAt == null }
+            .mapNotNullTo(HashSet()) { update -> getManga.await(update.id)?.let(::seriesKey) }
+        if (removedKeys.isNotEmpty()) update { it - removedKeys }
     }
 
     @Synchronized

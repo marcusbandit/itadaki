@@ -94,15 +94,14 @@ object ReadingSectionRules {
      * moves it back. A record the reader made is kept until a chapter arrives, and then gives way to what the source
      * says.
      *
-     * @param pendingKeys the keys of series not in the database yet, as during a restore, whose records are kept as
-     *  they are. Records of the other series outside [library] are dropped.
+     * Records of series outside [library] are kept as they are. They place nothing, and the series may be on its way
+     * in, as during a restore, which brings the records before the series.
      */
     fun reconcileHiatus(
         library: List<LibraryManga>,
         statedStatuses: Map</* Manga */ Long, ReadingStatus>,
         records: Map</* Key */ String, HiatusRecord>,
         now: Instant,
-        pendingKeys: Set<String> = emptySet(),
     ): Map<String, HiatusRecord> {
         val libraryRecords = library
             .mapNotNull { manga ->
@@ -123,7 +122,8 @@ object ReadingSectionRules {
                 reconciled?.let { key to it }
             }
             .toMap()
-        return records.filterKeys { it in pendingKeys } + libraryRecords
+        val libraryKeys = library.mapTo(HashSet()) { seriesKey(it.manga) }
+        return records.filterKeys { it !in libraryKeys } + libraryRecords
     }
 
     /**

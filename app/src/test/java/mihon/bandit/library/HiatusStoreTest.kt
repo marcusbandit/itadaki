@@ -13,6 +13,8 @@ import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.MangaUpdate
+import kotlin.time.Instant
 
 class HiatusStoreTest {
 
@@ -70,6 +72,24 @@ class HiatusStoreTest {
         legacyRecords.set(mapOf(1L to MARKED))
 
         launch().changes().first() shouldBe mapOf("10 /series/1" to MARKED)
+    }
+
+    @Test
+    fun `taking a series out of the library forgets its record`() = runTest {
+        add(id = 1)
+        add(id = 2)
+        records.set(mapOf("10 /series/1" to MARKED, "10 /series/2" to FROM_SOURCE))
+        val store = launch()
+
+        store.onUpdate(
+            listOf(
+                MangaUpdate(1) { favoriteAt = null },
+                MangaUpdate(2) { notes = "Example note" },
+            ),
+        )
+        store.onUpdate(listOf(MangaUpdate(2) { favoriteAt = Instant.fromEpochMilliseconds(1_800_000_000_000) }))
+
+        store.get() shouldBe mapOf("10 /series/2" to FROM_SOURCE)
     }
 
     @Test

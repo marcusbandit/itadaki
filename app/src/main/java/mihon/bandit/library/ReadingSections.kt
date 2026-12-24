@@ -25,7 +25,6 @@ import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.interactor.GetLibraryManga
-import tachiyomi.domain.manga.interactor.GetMangaByUrlAndSourceId
 import tachiyomi.domain.track.interactor.GetTracksPerManga
 import tachiyomi.domain.track.model.Track
 import kotlin.time.Clock
@@ -36,7 +35,6 @@ import kotlin.time.Clock
 class ReadingSections(
     private val context: Context,
     private val getLibraryManga: GetLibraryManga,
-    private val getMangaByUrlAndSourceId: GetMangaByUrlAndSourceId,
     private val getTracksPerManga: GetTracksPerManga,
     private val getCategories: GetCategories,
     private val trackerManager: TrackerManager,
@@ -100,14 +98,12 @@ class ReadingSections(
         val statedStatuses = library
             .mapNotNull { manga -> statedStatus(manga, stated)?.let { manga.id to it } }
             .toMap()
-        val pendingKeys = pendingHiatusKeys(library)
         hiatusStore.update { records ->
             ReadingSectionRules.reconcileHiatus(
                 library = library,
                 statedStatuses = statedStatuses,
                 records = records,
                 now = Clock.System.now(),
-                pendingKeys = pendingKeys,
             )
         }
 
@@ -146,20 +142,6 @@ class ReadingSections(
         val onHiatus = getLibraryManga.await()
             .filter { it.id in mangaIds && resolveShown(it, inputs) == ReadingSection.Hiatus }
         setHiatus(onHiatus, onHiatus = false)
-    }
-
-    /**
-     * The keys of hiatus records whose series isn't in the database yet. A restore brings the records before the
-     * series, which mustn't lose them meanwhile.
-     */
-    private suspend fun pendingHiatusKeys(library: List<LibraryManga>): Set<String> {
-        val libraryKeys = library.mapTo(HashSet()) { seriesKey(it.manga) }
-        return hiatusStore.get().keys
-            .filterNot { it in libraryKeys }
-            .filterTo(HashSet()) { key ->
-                val (sourceId, url) = parseSeriesKey(key) ?: return@filterTo false
-                getMangaByUrlAndSourceId.await(url, sourceId) == null
-            }
     }
 
     private suspend fun setHiatus(library: List<LibraryManga>, onHiatus: Boolean) {

@@ -160,6 +160,7 @@ class ReadingSectionRulesTest {
             key(reading) to fromReading(now),
             key(known) to fromReading(earlier),
             key(onHoldOnTracker) to HiatusRecord(now.toEpochMilliseconds(), fromReading = false),
+            "0 /gone" to fromReading(earlier),
         )
     }
 
@@ -227,21 +228,15 @@ class ReadingSectionRulesTest {
     }
 
     @Test
-    fun `reconcile keeps the records of series a restore hasn't brought in yet`() {
+    fun `reconcile keeps the records of series outside the library`() {
         val restored = libraryManga(id = 1, total = 10, read = 10, fetchedAt = now - 30.days)
-        val removed = libraryManga(id = 2, total = 10, read = 4)
-        val pending = libraryManga(id = 3, total = 10, read = 4)
-        val records = ReadingSectionRules.markHiatus(listOf(restored, removed, pending), emptyMap(), true, now)
+        val notYetRestored = libraryManga(id = 2, total = 10, read = 4)
+        val records = ReadingSectionRules.markHiatus(listOf(restored, notYetRestored), emptyMap(), true, now)
 
-        val reconciled = ReadingSectionRules.reconcileHiatus(
-            library = listOf(restored),
-            statedStatuses = emptyMap(),
-            records = records,
-            now = now,
-            pendingKeys = setOf(key(pending)),
-        )
+        val reconciled = ReadingSectionRules.reconcileHiatus(listOf(restored), emptyMap(), records, now)
 
-        reconciled.keys shouldBe setOf(key(restored), key(pending))
+        reconciled shouldBe records
+        resolve(notYetRestored, hiatus = reconciled[key(notYetRestored)]) shouldBe ReadingSection.Hiatus
     }
 
     private fun resolve(
