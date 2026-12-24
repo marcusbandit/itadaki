@@ -167,7 +167,7 @@ private fun SeriesCover(manga: Manga, baseWidth: Dp, onClick: () -> Unit) {
             state.result.image.aspect()?.let { aspect = it }
             shownKey = state.result.memoryCacheKey
         },
-        // The box has the cover's own shape, so this crops only while it grows out of a list's cropped cover
+        // The box takes the cover's own shape once that's known, so this crops only until then
         contentScale = ContentScale.Crop,
         modifier = Modifier
             .size(coverSize(aspect, baseWidth))

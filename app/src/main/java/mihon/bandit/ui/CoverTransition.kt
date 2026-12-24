@@ -3,9 +3,12 @@ package mihon.bandit.ui
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -25,6 +28,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -40,7 +44,8 @@ import kotlin.time.Instant
 
 private const val OPEN_FADE_MILLIS = 120
 private const val OPEN_MOVE_MILLIS = 400
-private const val CLOSE_FADE_MILLIS = 250
+private const val CLOSE_MILLIS = 300
+private const val ARRIVING_COVER_FADE_MILLIS = 100
 
 private const val MANGA_ID_KEY = "coverPageMangaId"
 
@@ -96,16 +101,29 @@ internal class CoverTransitions(private val sharedScope: SharedTransitionScope) 
         return isOpen(mangaId)
     }
 
+    /**
+     * Both covers keep their own size and are stretched to the moving bounds, as a cover laid out at another size
+     * would load its image again and fade it in mid-flight. The arriving one fades in above the leaving one, which
+     * stays until then, so the two never show through each other. [boundsSpec] moves them when this one arrives.
+     */
     @Composable
-    fun Modifier.shared(mangaId: Long, visibilityScope: AnimatedVisibilityScope): Modifier {
-        val boundsSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
+    fun Modifier.shared(
+        mangaId: Long,
+        visibilityScope: AnimatedVisibilityScope,
+        boundsSpec: FiniteAnimationSpec<Rect>,
+    ): Modifier {
+        val isArriving = visibilityScope.transition.targetState == EnterExitState.Visible
         return with(sharedScope) {
-            sharedElement(
+            sharedBounds(
                 sharedContentState = rememberSharedContentState("cover-$mangaId"),
                 animatedVisibilityScope = visibilityScope,
+                enter = fadeIn(tween(ARRIVING_COVER_FADE_MILLIS)),
+                exit = fadeOut(snap(delayMillis = ARRIVING_COVER_FADE_MILLIS)),
                 boundsTransform = BoundsTransform { _, _ -> boundsSpec },
+                resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillBounds),
                 // Above everything, or the page's buttons and rows, or the list around the cover, would cut it off
                 renderInOverlayDuringTransition = true,
+                zIndexInOverlay = if (isArriving) 1f else 0f,
                 // Both covers clip themselves, and a clip here would cut off the page cover's shadow
                 clipInOverlayDuringTransition = NoOverlayClip,
             )
@@ -163,8 +181,11 @@ internal fun coverOpen(): ContentTransform {
     return fadeIn(tween(OPEN_FADE_MILLIS)) togetherWith fadeOut(snap(delayMillis = OPEN_MOVE_MILLIS))
 }
 
-/** Fades the series page away from the screen it was opened from while the cover shrinks back. */
-internal fun coverClose(): ContentTransform = EnterTransition.None togetherWith fadeOut(tween(CLOSE_FADE_MILLIS))
+/**
+ * Fades the series page away from the screen it was opened from while the cover shrinks back, both over the same
+ * time, so a back gesture that stops halfway shows them halfway.
+ */
+internal fun coverClose(): ContentTransform = EnterTransition.None togetherWith fadeOut(tween(CLOSE_MILLIS))
 
 /** Lets this cover grow into the page of [mangaId] once [rememberCoverOpener] says it was tapped. */
 @Composable
@@ -173,7 +194,9 @@ internal fun Modifier.coverOrigin(mangaId: Long): Modifier {
     val visibility = LocalScreenVisibility.current ?: return this
     val place = LocalCoverPlace.current ?: return this
     if (!transitions.isOrigin(place, mangaId)) return this
-    return with(transitions) { shared(mangaId, visibility) }
+    // Arrives only when the page closes
+    val closeSpec = tween<Rect>(CLOSE_MILLIS, easing = FastOutSlowInEasing)
+    return with(transitions) { shared(mangaId, visibility, closeSpec) }
 }
 
 /** Marks the cover at the top of the page of [mangaId]. */
@@ -182,7 +205,7 @@ internal fun Modifier.coverTarget(mangaId: Long): Modifier {
     val transitions = LocalCoverTransitions.current ?: return this
     val visibility = LocalScreenVisibility.current ?: return this
     if (!transitions.isOpen(mangaId)) return this
-    return with(transitions) { shared(mangaId, visibility) }
+    return with(transitions) { shared(mangaId, visibility, MaterialTheme.motionScheme.defaultSpatialSpec()) }
 }
 
 /**
