@@ -87,6 +87,8 @@ private const val BOOK_ASPECT = 2f / 3f
 
 private val CoverCorner = 20.dp
 
+private const val BACKDROP_SOURCE_SIZE = 96
+
 private val CoverPlaceholderColor = Color(0x1F888888)
 
 /** The cover beside the series' title, author, status and source, on a blurred copy of the cover. */
@@ -205,15 +207,21 @@ private fun SeriesBackdrop(manga: Manga, modifier: Modifier = Modifier) {
         )
     }
     val context = LocalContext.current
+    // A new backdrop replaces the one shown, rather than leaving the header blank while it loads
+    var shownKey by remember(manga.id) { mutableStateOf<MemoryCache.Key?>(null) }
     val request = remember(context, manga) {
         ImageRequest.Builder(context)
             .data(manga)
+            // With a transformation the size is part of the memory cache key, so it mustn't follow the header's
+            .size(BACKDROP_SOURCE_SIZE)
             .transformations(Shrink)
+            .placeholderMemoryCacheKey(shownKey)
             .build()
     }
     AsyncImage(
         model = request,
         contentDescription = null,
+        onSuccess = { state -> shownKey = state.result.memoryCacheKey },
         contentScale = ContentScale.Crop,
         // Smooths the few pixels into a blur where the blur modifier does nothing, before Android 12
         filterQuality = FilterQuality.High,
