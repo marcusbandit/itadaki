@@ -121,7 +121,7 @@ internal fun SeriesHeader(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                SeriesTitle(title = manga.title, onSearch = { doSearch(it, true) })
+                SeriesTitle(title = manga.title, isLoaded = isLoaded, onSearch = { doSearch(it, true) })
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
                     ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
                         // Until then they'd say unknown, and they keep their room so the title stays put
@@ -268,10 +268,11 @@ private object Shrink : Transformation() {
 }
 
 @Composable
-private fun SeriesTitle(title: String, onSearch: (String) -> Unit) {
+private fun SeriesTitle(title: String, isLoaded: Boolean, onSearch: (String) -> Unit) {
     val context = LocalContext.current
     Text(
-        text = title.ifBlank { stringResource(MR.strings.unknown_title) },
+        // A page opened from covers shown without titles gets its title once it has loaded
+        text = if (title.isBlank() && isLoaded) stringResource(MR.strings.unknown_title) else title,
         modifier = Modifier.clickableNoIndication(
             onLongClick = { if (title.isNotBlank()) context.copyToClipboard(title, title) },
             onClick = { if (title.isNotBlank()) onSearch(title) },
