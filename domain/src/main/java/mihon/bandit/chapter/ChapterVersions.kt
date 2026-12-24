@@ -3,6 +3,7 @@ package mihon.bandit.chapter
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.toChapterNumber
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.time.Instant
@@ -389,6 +390,20 @@ data class VersionCandidates(val versions: List<ChapterVersion>, val between: Li
             seriesVersions.groupVersions(betweenBySeries[mangaId].orEmpty()) { it.key }
         }
     }
+}
+
+/**
+ * The series among these entries with two of one whole number that the source doesn't list next to each other, the
+ * only ones whose chapters depend on what it lists between them. An entry whose number can't be read counts as apart.
+ */
+fun List<ChapterVersion>.seriesWithEntriesApart(): Set<Long> {
+    return groupBy { it.mangaId to floor(it.key.number) }
+        .filter { (seriesNumber, entries) ->
+            val (_, wholeNumber) = seriesNumber
+            val sourceOrders = entries.map { it.key.sourceOrder }
+            wholeNumber < 0 || sourceOrders.max() - sourceOrders.min() >= sourceOrders.distinct().size
+        }
+        .mapTo(HashSet()) { (seriesNumber) -> seriesNumber.first }
 }
 
 /** The versions of a series' chapters beyond the first of each, all of them and the read ones. */

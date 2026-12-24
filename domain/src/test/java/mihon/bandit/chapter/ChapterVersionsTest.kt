@@ -625,4 +625,21 @@ class ChapterVersionsTest {
             mapOf(1L to ExtraVersions(total = 1, read = 0))
         VersionCandidates(listOf(newSeason, oldSeason), between).extraVersionsBySeries() shouldBe emptyMap()
     }
+
+    @Test
+    fun `only series with entries of one number listed apart need what lies between`() {
+        fun row(mangaId: Long, chapter: Chapter) = chapter.copy(mangaId = mangaId).asVersion()
+        val rows = listOf(
+            row(1, chapter("5", "Harbor", order = 4)),
+            row(1, chapter("5", "Vellum", order = 5)),
+            row(2, chapter("5", "Harbor", order = 4)),
+            row(2, chapter("5", "Vellum", order = 90)),
+            row(3, chapter("5", "Harbor", order = 7)),
+            row(3, chapter("5.5", "Vellum", order = 7)),
+            row(4, chapter("5-6", "Harbor", order = 3)),
+            row(4, chapter("5", "Vellum", order = 4)),
+        )
+
+        rows.seriesWithEntriesApart() shouldBe setOf(2L, 4L)
+    }
 }

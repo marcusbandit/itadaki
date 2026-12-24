@@ -7,7 +7,10 @@ SELECT
     V.id, V.manga_id, V.remote_number, V.remote_volume, V.remote_language, V.remote_scanlators, V.remote_order,
     V.user_read, V.user_bookmark, V.user_last_page_read
 FROM (
-    SELECT C.*, count(*) OVER (PARTITION BY C.manga_id, CAST(C.remote_number AS INTEGER)) AS whole_count
+    SELECT
+        C.id, C.manga_id, C.remote_number, C.remote_volume, C.remote_language, C.remote_scanlators, C.remote_order,
+        C.user_read, C.user_bookmark, C.user_last_page_read,
+        count(*) OVER (PARTITION BY C.manga_id, CAST(C.remote_number AS INTEGER)) AS whole_count
     FROM chapter C
     WHERE C.manga_id IN :mangaIds
     AND C.remote_number GLOB '[0-9]*'
@@ -32,7 +35,8 @@ SELECT
     V.user_read, V.user_bookmark, V.user_last_page_read
 FROM (
     SELECT
-        C.*,
+        C.id, C.manga_id, C.remote_number, C.remote_volume, C.remote_language, C.remote_scanlators, C.remote_order,
+        C.user_read, C.user_bookmark, C.user_last_page_read,
         count(*) OVER (PARTITION BY C.manga_id, CAST(C.remote_number AS INTEGER)) AS whole_count,
         max(C.state_date_fetch > M.user_favorite_at AND C.remote_date_upload > :after)
             OVER (PARTITION BY C.manga_id, CAST(C.remote_number AS INTEGER)) AS has_update
@@ -63,7 +67,8 @@ WHERE V.whole_count > 1
 AND V.has_update;
 
 -- Where the chapters lie that the source lists between entries of libraryVersions with one whole number but apart, so
--- that a new season's chapters can be told from the old season's with the same numbers
+-- that a new season's chapters can be told from the old season's with the same numbers. Only the series with such
+-- entries need it.
 libraryBetween:
 WITH Listed AS (
     SELECT C.manga_id, C.remote_number, C.remote_order, CAST(C.remote_number AS INTEGER) AS whole

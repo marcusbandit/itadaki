@@ -20,10 +20,15 @@ class ChapterVersionRepositoryImpl(
 ) : ChapterVersionRepository {
 
     override suspend fun getLibraryVersions(mangaIds: Collection<Long>): VersionCandidates {
-        return VersionCandidates(
-            versions = database.chapterVersionsQueries.libraryVersions(mangaIds, ::mapVersion).awaitAsList(),
-            between = database.chapterVersionsQueries.libraryBetween(mangaIds, ::mapListedEntry).awaitAsList(),
-        )
+        val queries = database.chapterVersionsQueries
+        val versions = queries.libraryVersions(mangaIds, ::mapVersion).awaitAsList()
+        val seriesApart = versions.seriesWithEntriesApart()
+        val between = if (seriesApart.isEmpty()) {
+            emptyList()
+        } else {
+            queries.libraryBetween(seriesApart, ::mapListedEntry).awaitAsList()
+        }
+        return VersionCandidates(versions, between)
     }
 
     override fun subscribeVersionsOfUpdates(after: Instant): Flow<VersionCandidates> {
