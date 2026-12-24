@@ -47,12 +47,15 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
   through or have read, then a downloaded one, then the scanlator you've picked most often in that series. The number
   beside it unfolds the others, each of which opens, downloads and selects on its own. Selecting the chapter row selects
   every version. A chapter is read once any version is, and marking it read or unread marks them all. Chapter counts,
-  unread badges, the library's sections, Continue reading, Updates, new chapter notifications and downloads count each
-  chapter once, and the reader goes on to the next chapter in the same scanlator's version where there is one. Entries
+  unread badges, the library's sections, Continue reading, Updates, the updates widget, new chapter notifications,
+  downloads, duplicates, migrations and what trackers are sent count each chapter once, and the reader goes on to the
+  next chapter in the same scanlator's version where there is one. In the reader, a bookmark is shown and set for all
+  of a chapter's versions, and deleting after reading deletes them all. Entries
   with the same number by one scanlator, or without one, stay apart, and so do two with chapters of lower and higher
   numbers between them in the source's list, since a new season can start its numbers again. Filters, downloads and
   the library's start button go by every version: a chapter is downloaded or bookmarked when any version is, and shows
-  the version that passes the filter. A new version of a chapter you had brings nothing new, so it doesn't notify, end
+  the version that passes the filter. In Updates, a chapter shows the download of whichever version has one, or its
+  place in the queue. A new version of a chapter you had brings nothing new, so it doesn't notify, end
   a hiatus or move the next update check.
 - A card above the library's covers goes on with the series you last read, while it has something left to read. It
   scrolls away with the covers, and makes way for search results once you type.
@@ -170,6 +173,8 @@ move:
   list. When a new season by another scanlator starts its numbers again, its first chapter can't be told from a late
   version of the old season's first chapter, so it goes with that one: it arrives read if that one was, and without a
   notification.
+- A finished series whose every chapter you had read in some version, but not in every version, before chapters were
+  counted once is completed on its trackers only after you read in it again, so the update itself changes no tracker.
 - AniList allows few requests a minute, and going on hold takes two, so a library with many series in Hiatus needs a few
   minutes the first time. Anything that fails is tried again when the library opens or updates.
 - The heart asks only while Settings > Library > Default category is Always ask. With a default category set, it adds
