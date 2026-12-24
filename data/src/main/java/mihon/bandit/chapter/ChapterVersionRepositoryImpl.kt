@@ -7,6 +7,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import tachiyomi.data.Database
 import tachiyomi.domain.chapter.model.toChapterNumber
+import kotlin.time.Instant
 
 @Inject
 @SingleIn(AppScope::class)
@@ -17,6 +18,10 @@ class ChapterVersionRepositoryImpl(
 
     override suspend fun getLibraryVersions(): List<ChapterVersion> {
         return database.chapterVersionsQueries.libraryVersions(::mapVersion).awaitAsList()
+    }
+
+    override suspend fun getVersionsOfUpdates(after: Instant): List<ChapterVersion> {
+        return database.chapterVersionsQueries.versionsOfUpdates(after, ::mapVersion).awaitAsList()
     }
 
     private fun mapVersion(

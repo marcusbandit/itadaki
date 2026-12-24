@@ -47,6 +47,8 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import logcat.LogPriority
+import mihon.bandit.chapter.GetChapterVersions
+import mihon.bandit.updates.mergeVersions
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.util.lang.SubscriberGate
@@ -79,6 +81,7 @@ class UpdatesViewModel(
     private val getUpdates: GetUpdates,
     private val getManga: GetManga,
     private val getChapter: GetChapter,
+    private val getChapterVersions: GetChapterVersions,
     private val libraryPreferences: LibraryPreferences,
     private val updatesPreferences: UpdatesPreferences,
 ) : ViewModel() {
@@ -165,15 +168,19 @@ class UpdatesViewModel(
         getUpdatesItemPreferenceFlow()
             .distinctUntilChanged()
             .flatMapLatest {
+                val after = Clock.System.now().minus(3, DateTimeUnit.MONTH, TimeZone.currentSystemDefault())
                 getUpdates.subscribe(
-                    Clock.System.now().minus(3, DateTimeUnit.MONTH, TimeZone.currentSystemDefault()),
+                    after,
                     unread = it.filterUnread.toBooleanOrNull(),
                     started = it.filterStarted.toBooleanOrNull(),
                     bookmarked = it.filterBookmarked.toBooleanOrNull(),
                     hideExcludedScanlators = it.filterExcludedScanlators,
                     includedCategories = it.filterIncludedCategories,
                     excludedCategories = it.filterExcludedCategories,
-                ).distinctUntilChanged()
+                )
+                    .distinctUntilChanged()
+                    // A chapter is read when one of its versions is, and those can be older than the list
+                    .map { updates -> Triple(updates, getChapterVersions.awaitForUpdates(after), it.filterUnread) }
             },
         downloadCache.changes.pausedWhileUnsubscribed(),
         downloadManager.queueState.pausedWhileUnsubscribed(),
@@ -181,9 +188,11 @@ class UpdatesViewModel(
         getUpdatesItemPreferenceFlow().distinctUntilChanged { old, new ->
             old.filterDownloaded == new.filterDownloaded
         },
-    ) { updates, _, _, itemPreferences ->
+    ) { (updates, versions, unreadFilter), _, _, itemPreferences ->
         updates
             .toUpdateItems()
+            .mergeVersions(versions)
+            .filter { applyFilter(unreadFilter) { !it.update.read } }
             .applyFilters(itemPreferences)
     }
         .flowOn(Dispatchers.Default)
@@ -308,7 +317,8 @@ class UpdatesViewModel(
             val _ = setReadStatus.await(
                 read = read,
                 chapters = updates
-                    .mapNotNull { getChapter.await(it.update.chapterId) }
+                    .flatMap { it.chapterIds }
+                    .mapNotNull { getChapter.await(it) }
                     .toTypedArray(),
             )
         }
@@ -322,8 +332,9 @@ class UpdatesViewModel(
     fun bookmarkUpdates(updates: List<UpdatesItem>, bookmark: Boolean) {
         viewModelScope.launch {
             updates
-                .filterNot { it.update.bookmark == bookmark }
-                .map { ChapterUpdate(it.update.chapterId) { this.bookmark = bookmark } }
+                .filterNot { it.update.bookmark == bookmark && it.otherVersionIds.isEmpty() }
+                .flatMap { it.chapterIds }
+                .map { ChapterUpdate(it) { this.bookmark = bookmark } }
                 .let { updateChapter.awaitAll(it) }
         }
         toggleAllSelection(false)
@@ -544,4 +555,9 @@ data class UpdatesItem(
     val downloadStateProvider: () -> Download.State,
     val downloadProgressProvider: () -> Int,
     val selected: Boolean = false,
-)
+    /** The chapter's versions by other scanlators, which marking it read or unread changes too. */
+    val otherVersionIds: List<Long> = emptyList(),
+) {
+    val chapterIds: List<Long>
+        get() = listOf(update.chapterId) + otherVersionIds
+}

@@ -23,3 +23,29 @@ AND EXISTS (
     WHERE EC.id = C.id
     AND ES.value NOT IN (SELECT scanlator FROM excluded_scanlator X WHERE X.manga_id = EC.manga_id)
 );
+
+-- Chapters that share a whole number with a chapter updatesView lists as uploaded after :after, without the
+-- excluded scanlators' ones
+versionsOfUpdates:
+SELECT
+    C.id, C.manga_id, C.remote_number, C.remote_volume, C.remote_language, C.remote_scanlators, C.remote_order,
+    C.user_read, C.user_last_page_read
+FROM chapter C
+JOIN (
+    SELECT DISTINCT U.manga_id, CAST(U.remote_number AS INTEGER) AS whole
+    FROM chapter U
+    JOIN manga M ON M.id = U.manga_id
+    WHERE M.user_favorite_at IS NOT NULL
+    AND U.state_date_fetch > M.user_favorite_at
+    AND U.remote_date_upload > :after
+    AND U.remote_number GLOB '[0-9]*'
+) AS R
+ON R.manga_id = C.manga_id AND R.whole = CAST(C.remote_number AS INTEGER)
+WHERE C.remote_number GLOB '[0-9]*'
+AND EXISTS (
+    SELECT 1
+    FROM chapter EC
+    JOIN json_each(iif(json_array_length(EC.remote_scanlators) = 0, '[""]', EC.remote_scanlators)) ES
+    WHERE EC.id = C.id
+    AND ES.value NOT IN (SELECT scanlator FROM excluded_scanlator X WHERE X.manga_id = EC.manga_id)
+);
