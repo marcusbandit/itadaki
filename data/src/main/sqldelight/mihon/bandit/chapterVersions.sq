@@ -137,18 +137,25 @@ JOIN Apart A ON A.manga_id = L.manga_id AND L.remote_order > A.first_order AND L
 
 -- One row per library series that changes whenever its version counts can: when chapters come or go, change number or
 -- order, or are read or unread, and when its excluded scanlators change. A source changing scanlators, volumes or
--- languages moves the last update. Sums of integers keep it to a fraction of libraryView's cost.
+-- languages moves the last update. Sums of integers keep it to a fraction of libraryView's cost. Each entry adds the
+-- product of two hashes with different moduli, as a sum of hashes linear in the ids is the same for many sets. Neither
+-- factor is 0 for any chapter id, so that no entry's change is lost.
 libraryFingerprints:
 SELECT
     M.id,
     M.state_chapter_last_update,
     count(C.id) AS chapters,
-    CAST(coalesce(sum(C.user_read * (C.id * 2654435761 % 4294967296)), 0) AS INTEGER) AS read_mix,
-    CAST(coalesce(sum((
-        C.id * 3266489917
-        + C.remote_order % 4294967296 * 668265263
-        + coalesce(CAST(CAST(C.remote_number AS REAL) * 1000 AS INTEGER) % 4294967296, -1) * 374761393
-    ) % 4294967296), 0) AS INTEGER) AS list_mix,
+    CAST(coalesce(sum(
+        C.user_read * (C.id * 1103515245 % 2147483647) * (C.id * 69069 % 65521 + 1)
+    ), 0) AS INTEGER) AS read_mix,
+    CAST(coalesce(sum(
+        ((
+            C.id % 2147483647 * 1664525
+            + C.remote_order % 2147483647 * 22695477
+            + coalesce(CAST(CAST(C.remote_number AS REAL) * 1000 AS INTEGER) % 2147483647, -1) * 134775813
+        ) % 2147483647 + 2147483647)
+        * ((C.id % 65521 * 40503 + C.remote_order % 65521 * 52711) % 65521 + 65521)
+    ), 0) AS INTEGER) AS list_mix,
     coalesce(
         (SELECT group_concat(X.scanlator, char(31)) FROM excluded_scanlator X WHERE X.manga_id = M.id),
         ''
