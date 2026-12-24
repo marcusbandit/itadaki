@@ -39,6 +39,7 @@ import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.Settings
+import mihon.icons.materialsymbols.rounded.Verified
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -146,7 +147,10 @@ internal fun ExtensionActions(
 
 private val CompactButtonPadding = PaddingValues(horizontal = 16.dp)
 
-/** The button before the main one, if any. An untrusted extension is trusted with the main button or its row. */
+/**
+ * The button before the main one, if any. An untrusted extension is trusted with the main button, or with this one
+ * when the main button updates it.
+ */
 private fun secondaryAction(extension: Extension): Pair<ImageVector, StringResource>? {
     return when (extension) {
         is Extension.Available -> {
@@ -154,9 +158,12 @@ private fun secondaryAction(extension: Extension): Pair<ImageVector, StringResou
                 .takeIf { extension.sources.isNotEmpty() }
         }
         is Extension.Loaded -> MaterialSymbols.Rounded.Settings to MR.strings.action_settings
-        is Extension.NotLoaded -> {
-            (MaterialSymbols.Rounded.Info to MR.strings.ext_not_loaded_details)
-                .takeIf { extension.reason !is Extension.NotLoaded.Reason.Untrusted }
+        is Extension.NotLoaded -> when {
+            extension.reason !is Extension.NotLoaded.Reason.Untrusted -> {
+                MaterialSymbols.Rounded.Info to MR.strings.ext_not_loaded_details
+            }
+            extension.hasUpdate -> MaterialSymbols.Rounded.Verified to MR.strings.ext_trust
+            else -> null
         }
     }
 }
