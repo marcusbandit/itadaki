@@ -48,7 +48,9 @@ fun MangaMenu(mangaId: Long, content: @Composable () -> Unit) {
     val viewModel = metroViewModel<MangaMenuViewModel>()
     val hiatusIds by viewModel.hiatusIds.collectAsStateWithLifecycle()
     val manga by remember(mangaId) { viewModel.manga(mangaId) }.collectAsStateWithLifecycle(initialValue = null)
-    val preview = manga ?: coverPreview(mangaId)
+    // Only for a page a cover just opened. One back from a killed process waits for its series like upstream, or the
+    // short preview would cut off the scroll position it brings back.
+    val preview = coverPreview(mangaId)?.let { tapped -> manga ?: tapped }
     val hideAction = hideSelectionAction(setOf(mangaId))
     val hiatusAction = hiatusSelectionAction(setOf(mangaId), hiatusIds) { onHiatus ->
         viewModel.markHiatus(mangaId, onHiatus)
@@ -61,7 +63,7 @@ fun MangaMenu(mangaId: Long, content: @Composable () -> Unit) {
     ) {
         DeleteDownloads(mangaId) {
             ProvideTrackerProgress(mangaId) {
-                SeriesTheme(mangaId, preview?.asMangaCover(), content)
+                SeriesTheme(mangaId, (preview ?: manga)?.asMangaCover(), content)
             }
         }
     }
