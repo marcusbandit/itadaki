@@ -43,6 +43,14 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
 - A series' page takes its colours from its cover, which shows whole at the top, beside the title, on a blurred copy
   of itself. The large button goes on with the next chapter, or says when one is expected once you've read them all.
   Read chapters at the old end of the list fold into one row, unless a filter is on.
+- A chapter that several scanlators released has one row on its series' page. It shows one version: one you're halfway
+  through or have read, then a downloaded one, then the scanlator you've picked most often in that series. The number
+  beside it unfolds the others, each of which opens, downloads and selects on its own. Selecting the chapter row selects
+  every version. A chapter is read once any version is, and marking it read or unread marks them all. Chapter counts,
+  unread badges, the library's sections, Continue reading, Updates, new chapter notifications and downloads count each
+  chapter once, and the reader goes on to the next chapter in the same scanlator's version where there is one. Entries
+  with the same number by one scanlator, or without one, stay apart, since some sources start the numbers again every
+  season.
 - A card above the library's covers goes on with the series you last read, while it has something left to read. It
   scrolls away with the covers, and makes way for search results once you type.
 - Updates come in one card per day, with a series' new chapters in one row. The arrow lists them one by one. What you've
@@ -154,6 +162,9 @@ move:
   Statistics, can turn up as a duplicate when you add a similar title, and shows in the download queue and its
   notifications while one of its chapters downloads.
 - Hiding an extension doesn't hide the series you added from it; hide those themselves.
+- Versions of a chapter go together only when their numbers match, and their volumes and languages where both say.
+  When one scanlator has a number twice and another has it once, that one goes with the version the source lists
+  first.
 - AniList allows few requests a minute, and going on hold takes two, so a library with many series in Hiatus needs a few
   minutes the first time. Anything that fails is tried again when the library opens or updates.
 - The heart asks only while Settings > Library > Default category is Always ask. With a default category set, it adds
