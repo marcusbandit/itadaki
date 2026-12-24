@@ -2,11 +2,11 @@ package mihon.bandit.browse
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,8 +37,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.browse.components.GlobalSearchCardRow
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SearchItemResult
@@ -236,25 +238,41 @@ private fun LoadingCovers() {
                         .clip(PlaceholderShape)
                         .background(color),
                 )
-                Spacer(Modifier.height(8.dp))
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.8f)
-                        .height(10.dp)
-                        .clip(PlaceholderShape)
-                        .background(color),
-                )
-                Spacer(Modifier.height(6.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.5f)
-                        .height(10.dp)
-                        .clip(PlaceholderShape)
-                        .background(color),
-                )
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                ) {
+                    // An empty title, so the bars get the real title's height at any font scale.
+                    Text(
+                        text = "",
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        minLines = 2,
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Column(
+                        modifier = Modifier.matchParentSize(),
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        TitleBar(fraction = 0.8f, color = color)
+                        TitleBar(fraction = 0.5f, color = color)
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun TitleBar(fraction: Float, color: Color) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth(fraction)
+            .height(10.dp)
+            .clip(PlaceholderShape)
+            .background(color),
+    )
 }
 
 @Composable
