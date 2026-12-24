@@ -59,7 +59,6 @@ import mihon.bandit.chapter.pickedChapters
 import mihon.bandit.series.CoverTheme
 import mihon.bandit.series.chapterNumberLabel
 import mihon.bandit.series.knowCoverColor
-import mihon.bandit.ui.coverOrigin
 import mihon.bandit.ui.rememberCoverOpener
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
@@ -118,7 +117,7 @@ internal fun continueReadingCard(wanted: Boolean, enabled: Boolean): (@Composabl
     return {
         val manga = continueReading.manga
         val mangaId = manga.id
-        val openCover = rememberCoverOpener(manga.asMangaCover(), manga.title, CoverCorner)
+        val openCover = rememberCoverOpener(manga.asMangaCover(), manga.title)
         ContinueReadingCard(
             continueReading = continueReading,
             enabled = enabled,
@@ -213,9 +212,7 @@ private fun ContinueReadingCardContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MangaCover.Book(
-                modifier = Modifier
-                    .size(width = 64.dp, height = 96.dp)
-                    .coverOrigin(manga.id),
+                modifier = Modifier.size(width = 64.dp, height = 96.dp),
                 data = manga.asMangaCover(),
                 shape = RoundedCornerShape(CoverCorner),
             )

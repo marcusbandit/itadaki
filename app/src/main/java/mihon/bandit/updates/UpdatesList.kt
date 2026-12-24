@@ -19,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,9 +47,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.updates.UpdatesItem
 import mihon.bandit.series.parseChapterName
-import mihon.bandit.ui.LocalCoverPlace
 import mihon.bandit.ui.SegmentGap
-import mihon.bandit.ui.coverOrigin
 import mihon.bandit.ui.rememberCoverOpener
 import mihon.bandit.ui.segmentShape
 import mihon.bandit.ui.unreadState
@@ -117,18 +114,16 @@ internal fun LazyListScope.updateRows(
         }
         when (row) {
             is UpdateRow.Day -> DayHeader(row, Modifier.animateItem())
-            is UpdateRow.Series -> CompositionLocalProvider(LocalCoverPlace provides row.key) {
-                SeriesUpdateRow(
-                    row = row,
-                    shape = shape,
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    onClickCover = { onClickCover(row.items.first()) }.takeIf { !selectionMode },
-                    onDownload = onDownload,
-                    onToggle = { state.onToggle(row) },
-                    modifier = modifier,
-                )
-            }
+            is UpdateRow.Series -> SeriesUpdateRow(
+                row = row,
+                shape = shape,
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onClickCover = { onClickCover(row.items.first()) }.takeIf { !selectionMode },
+                onDownload = onDownload,
+                onToggle = { state.onToggle(row) },
+                modifier = modifier,
+            )
             is UpdateRow.ReadFold -> ReadUpdatesRow(
                 row = row,
                 shape = shape,
@@ -189,7 +184,7 @@ private fun SeriesUpdateRow(
     modifier: Modifier = Modifier,
 ) {
     val first = row.items.first().update
-    val openCover = rememberCoverOpener(first.coverData, first.mangaTitle, CoverCorner)
+    val openCover = rememberCoverOpener(first.coverData, first.mangaTitle)
     val isRead = row.items.all { it.update.read }
     UpdateSurface(isSelected = row.items.all { it.selected }, shape = shape, modifier = modifier) {
         Row(
@@ -202,7 +197,6 @@ private fun SeriesUpdateRow(
             MangaCover.Book(
                 modifier = Modifier
                     .size(width = 60.dp, height = 90.dp)
-                    .coverOrigin(first.mangaId)
                     .alpha(if (isRead) SECONDARY_ALPHA else 1f),
                 data = first.coverData,
                 shape = RoundedCornerShape(CoverCorner),

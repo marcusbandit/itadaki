@@ -45,7 +45,6 @@ import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import mihon.bandit.library.LibraryTabsScreen
 import mihon.bandit.library.MangaMenu
 import mihon.bandit.ui.PageStyle
-import mihon.bandit.ui.coverPage
 import mihon.feature.migration.config.MigrationConfigScreen
 import mihon.feature.migration.list.MigrationListScreen
 import mihon.feature.support.SupportUsScreen
@@ -68,7 +67,7 @@ fun EntryProviderScope<NavKey>.appEntries() {
     entry<MangaNotesRoute> { route ->
         MangaNotesScreen(route.mangaId)
     }
-    entry<MangaRoute>(metadata = { coverPage(it.mangaId) }) { route ->
+    entry<MangaRoute> { route ->
         LocalAssistContentManager.current.Provide(route) {
             MangaMenu(route.mangaId) { MangaScreen(route.mangaId, route.fromSource) }
         }

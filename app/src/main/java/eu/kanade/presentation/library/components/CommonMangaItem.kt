@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.manga.components.MangaCover
-import mihon.bandit.ui.coverOrigin
 import mihon.bandit.ui.rememberCoverOpener
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
@@ -64,8 +63,7 @@ private val ContinueReadingButtonIconSizeLarge = 20.dp
 private val ContinueReadingButtonGridPadding = 6.dp
 private val ContinueReadingButtonListSpacing = 8.dp
 
-private val GridCoverCorner = 20.dp
-private val GridCoverShape = RoundedCornerShape(GridCoverCorner)
+private val GridCoverShape = RoundedCornerShape(20.dp)
 
 /** Follows [GridCoverShape] at the item's padding around the cover. */
 private val GridItemShape = RoundedCornerShape(24.dp)
@@ -88,7 +86,7 @@ fun MangaCompactGridItem(
     coverBadgeStart: @Composable (RowScope.() -> Unit)? = null,
     coverBadgeEnd: @Composable (RowScope.() -> Unit)? = null,
 ) {
-    val openCover = rememberCoverOpener(coverData, title, GridCoverCorner)
+    val openCover = rememberCoverOpener(coverData, title)
     GridItemSelectable(
         isSelected = isSelected,
         onClick = {
@@ -102,7 +100,6 @@ fun MangaCompactGridItem(
                 MangaCover.Book(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .coverOrigin(coverData.mangaId)
                         .alpha(if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha),
                     data = coverData,
                     shape = GridCoverShape,
@@ -200,7 +197,7 @@ fun MangaComfortableGridItem(
     coverBadgeEnd: (@Composable RowScope.() -> Unit)? = null,
     onClickContinueReading: (() -> Unit)? = null,
 ) {
-    val openCover = rememberCoverOpener(coverData, title, GridCoverCorner)
+    val openCover = rememberCoverOpener(coverData, title)
     GridItemSelectable(
         isSelected = isSelected,
         onClick = {
@@ -215,7 +212,6 @@ fun MangaComfortableGridItem(
                     MangaCover.Book(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .coverOrigin(coverData.mangaId)
                             .alpha(if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha),
                         data = coverData,
                         shape = GridCoverShape,

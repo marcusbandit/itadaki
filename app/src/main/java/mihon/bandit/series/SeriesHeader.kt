@@ -67,8 +67,6 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import mihon.bandit.library.LocalMangaOnHiatus
-import mihon.bandit.ui.coverTarget
-import mihon.bandit.ui.coverTargetCorner
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.Pause
 import mihon.icons.materialsymbols.roundedfilled.Warning
@@ -173,7 +171,7 @@ private fun SeriesCover(manga: Manga, baseWidth: Dp, onClick: () -> Unit) {
             .crossfade(true)
             .build()
     }
-    val shape = RoundedCornerShape(coverTargetCorner(manga.id, CoverCorner))
+    val shape = RoundedCornerShape(CoverCorner)
     AsyncImage(
         model = request,
         contentDescription = stringResource(MR.strings.manga_cover),
@@ -186,7 +184,6 @@ private fun SeriesCover(manga: Manga, baseWidth: Dp, onClick: () -> Unit) {
         contentScale = ContentScale.Crop,
         modifier = Modifier
             .size(coverSize(aspect, baseWidth))
-            .coverTarget(manga.id)
             .shadow(elevation = 6.dp, shape = shape)
             .clip(shape)
             .clickable(role = Role.Button, onClick = onClick),

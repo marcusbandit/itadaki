@@ -107,10 +107,7 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.app.di.AppGraph
 import mihon.app.di.appGraph
-import mihon.bandit.ui.CoverTransitionLayout
-import mihon.bandit.ui.coverClose
-import mihon.bandit.ui.coverOpen
-import mihon.bandit.ui.rememberCoverTransitionNavEntryDecorator
+import mihon.bandit.ui.CoverPreviewLayout
 import mihon.core.metro.metroGraph
 import mihon.core.migration.Migrator
 import mihon.core.navigation.AssistContentManager
@@ -305,35 +302,22 @@ class MainActivity : BaseActivity() {
                     // Consume insets already used by app state banners
                     Box {
                         val slideDistance = rememberSlideDistance()
-                        CoverTransitionLayout { covers ->
+                        CoverPreviewLayout {
                             NavigatorDisplay(
                                 navigator = navigator,
                                 sceneStrategies = listOf(twoPaneStrategy, overlaySheetSceneStrategy),
                                 transitionSpec = {
-                                    if (covers.isPage(targetState)) {
-                                        coverOpen()
-                                    } else {
-                                        materialSharedAxisX(forward = true, slideDistance = slideDistance)
-                                    }
+                                    materialSharedAxisX(forward = true, slideDistance = slideDistance)
                                 },
                                 popTransitionSpec = {
-                                    if (covers.isPage(initialState)) {
-                                        coverClose()
-                                    } else {
-                                        materialSharedAxisX(forward = false, slideDistance = slideDistance)
-                                    }
+                                    materialSharedAxisX(forward = false, slideDistance = slideDistance)
                                 },
-                                predictivePopTransitionSpec = {
-                                    if (covers.isPage(initialState)) coverClose() else predictiveBackPop()
-                                },
+                                predictivePopTransitionSpec = { predictiveBackPop() },
                                 entryDecorators = listOf(
                                     rememberSaveableStateHolderNavEntryDecorator(),
                                     rememberViewModelStoreNavEntryDecorator(),
                                     resultEventBusNavEntryDecorator,
-                                    rememberPredictiveBackNavEntryDecorator(navigator, isEnabled = {
-                                        !covers.isPage(it)
-                                    }),
-                                    rememberCoverTransitionNavEntryDecorator(covers),
+                                    rememberPredictiveBackNavEntryDecorator(navigator),
                                 ),
                                 entryProvider = entryProvider {
                                     appEntries()
