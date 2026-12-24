@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.updates.UpdatesItem
 import io.kotest.matchers.shouldBe
 import mihon.bandit.chapter.ChapterVersion
+import mihon.bandit.chapter.VersionCandidates
 import mihon.bandit.chapter.VersionKey
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.manga.model.MangaCover
@@ -21,7 +22,7 @@ class UpdateVersionsTest {
         val vellum = update(2, "Vellum", dateFetch = today - 1.days)
         val versions = listOf(version(1, "60", "Harbor", order = 0), version(2, "60", "Vellum", order = 1))
 
-        val merged = listOf(harbor, vellum).mergeVersions(versions).single()
+        val merged = listOf(harbor, vellum).mergeVersions(VersionCandidates(versions)).single()
 
         merged.update.chapterId shouldBe 1
         merged.update.dateFetch shouldBe today - 1.days
@@ -33,7 +34,7 @@ class UpdateVersionsTest {
         val vellum = update(2, "Vellum")
         val versions = listOf(version(1, "60", "Harbor", read = true), version(2, "60", "Vellum"))
 
-        val merged = listOf(vellum).mergeVersions(versions).single()
+        val merged = listOf(vellum).mergeVersions(VersionCandidates(versions)).single()
 
         merged.update.read shouldBe true
         merged.otherVersionIds shouldBe listOf(1L)
@@ -45,7 +46,7 @@ class UpdateVersionsTest {
         val second = update(2, "Harbor")
         val versions = listOf(version(1, "5", "Harbor"), version(2, "5", "Harbor"))
 
-        listOf(first, second).mergeVersions(versions) shouldBe listOf(first, second)
+        listOf(first, second).mergeVersions(VersionCandidates(versions)) shouldBe listOf(first, second)
     }
 
     @Test
@@ -54,7 +55,7 @@ class UpdateVersionsTest {
         val vellum = update(2, "Vellum", downloaded = true)
         val versions = listOf(version(1, "60", "Harbor", order = 0), version(2, "60", "Vellum", order = 1))
 
-        listOf(harbor, vellum).mergeVersions(versions).single().update.chapterId shouldBe 2
+        listOf(harbor, vellum).mergeVersions(VersionCandidates(versions)).single().update.chapterId shouldBe 2
     }
 
     @Test
@@ -70,7 +71,7 @@ class UpdateVersionsTest {
             version(4, "59", "Harbor"),
         )
 
-        listOf(newChapter, lateVersion, other, firstVersion).mergeVersions(versions)
+        listOf(newChapter, lateVersion, other, firstVersion).mergeVersions(VersionCandidates(versions))
             .map { it.update.chapterId } shouldBe listOf(3L, 4L, 2L)
     }
 

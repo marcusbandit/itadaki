@@ -3,6 +3,9 @@ package mihon.bandit.chapter
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.toChapterNumber
 import tachiyomi.domain.library.model.LibraryManga
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 /** What tells whether two entries of a series are versions of one chapter, released by different scanlators. */
 data class VersionKey(
@@ -29,16 +32,19 @@ val Chapter.versionKey: VersionKey
  * Splits a series' entries into chapters, each a list of its versions.
  *
  * Entries are versions of one chapter when they have the same known number, the same volume and language where both
- * say, and no scanlator in common. Two by the same scanlator, or two without one, never are: some sources start the
- * numbers again every season, and taking those as one would hide chapters. When several scanlators have a number more
- * than once, their first ones in source order go together, then their second ones, and so on.
+ * say, and no scanlator in common. Two by the same scanlator, or two without one, never are. Nor are two that the source
+ * lists with chapters both before and after their number between them, as a new season starting its numbers again
+ * does. Of the entries that may go together, the ones nearest each other in source order go together first.
  *
- * Which entries go together doesn't depend on the order of the list. The versions keep that order, and each chapter
- * stands where its first version does.
+ * Which entries lie between others decides, so the list should be the series' whole list, or hold the others' places
+ * in [between]. Which entries go together doesn't depend on the order of the list. The versions keep that order, and
+ * each chapter stands where its first version does.
  */
-fun <T> List<T>.groupVersions(key: (T) -> VersionKey): List<List<T>> {
+fun <T> List<T>.groupVersions(between: List<ListedEntry> = emptyList(), key: (T) -> VersionKey): List<List<T>> {
     val keys = map(key)
-    // Each entry's chapter, named after the entry that started it
+    val listed = keys.map { it.number to it.sourceOrder } + between.map { it.number to it.sourceOrder }
+    val sourceOrder = SourceOrder(listed)
+    // Each entry's chapter, named after its entry that comes first in the list
     val chapterOf = IntArray(size) { it }
     keys.indices
         .filter { keys[it].number >= 0 }
@@ -46,16 +52,10 @@ fun <T> List<T>.groupVersions(key: (T) -> VersionKey): List<List<T>> {
         .values
         .filter { it.size > 1 }
         .forEach { sameNumber ->
-            val chapters = mutableListOf<VersionSet>()
-            sameNumber
-                .sortedWith(compareBy({ keys[it].sourceOrder }, { keys[it].id }))
-                .forEach { index ->
-                    val entry = VersionEntry(keys[index])
-                    val chapter = chapters.firstOrNull { it.accepts(entry) }
-                        ?: VersionSet(firstIndex = index).also(chapters::add)
-                    chapter.add(entry)
-                    chapterOf[index] = chapter.firstIndex
-                }
+            sameNumber.pairUp(keys, sourceOrder).forEach { versions ->
+                val first = versions.min()
+                versions.forEach { chapterOf[it] = first }
+            }
         }
 
     val chapters = LinkedHashMap<Int, MutableList<T>>()
@@ -64,6 +64,71 @@ fun <T> List<T>.groupVersions(key: (T) -> VersionKey): List<List<T>> {
 }
 
 fun List<Chapter>.groupVersions(): List<List<Chapter>> = groupVersions { it.versionKey }
+
+/** The entries at [this] indices, all with one number, put together into chapters. */
+private fun List<Int>.pairUp(keys: List<VersionKey>, sourceOrder: SourceOrder): List<List<Int>> {
+    val number = keys[first()].number
+    val setOf = associateWith { index -> VersionSet(index, VersionEntry(keys[index])) }.toMutableMap()
+    val pairs = flatMapIndexed { position, first -> drop(position + 1).map { second -> first to second } }
+        .filter { (first, second) -> sourceOrder.isOneRun(keys[first], keys[second], number) }
+    val oneRun = pairs.toHashSet()
+    fun isOneRun(first: Int, second: Int) = (min(first, second) to max(first, second)) in oneRun
+
+    pairs
+        .sortedWith(
+            compareBy<Pair<Int, Int>> { (first, second) -> abs(keys[first].sourceOrder - keys[second].sourceOrder) }
+                .thenBy { (first, second) -> min(keys[first].sourceOrder, keys[second].sourceOrder) }
+                .thenBy { (first, second) -> min(keys[first].id, keys[second].id) }
+                .thenBy { (first, second) -> max(keys[first].id, keys[second].id) },
+        )
+        .forEach { (first, second) ->
+            val firstSet = setOf.getValue(first)
+            val secondSet = setOf.getValue(second)
+            val canJoin = firstSet !== secondSet &&
+                firstSet.accepts(secondSet) &&
+                firstSet.members.all { member -> secondSet.members.all { other -> isOneRun(member, other) } }
+            if (!canJoin) return@forEach
+            firstSet.add(secondSet)
+            secondSet.members.forEach { setOf[it] = firstSet }
+        }
+    return setOf.values.distinct().map { it.members }
+}
+
+/** Where an entry is in its series' list. */
+data class ListedEntry(val mangaId: Long, val number: Double, val sourceOrder: Long)
+
+/** The numbers and source orders of a series' entries, to tell what lies between two of them. */
+private class SourceOrder(entries: List<Pair<Double, Long>>) {
+    private val inOrder = entries.filter { (number) -> number >= 0 }.sortedBy { (_, sourceOrder) -> sourceOrder }
+
+    /**
+     * Whether [first] and [second], both numbered [number], can be in one run of chapters: the source doesn't list
+     * chapters both before and after that number between them.
+     */
+    fun isOneRun(first: VersionKey, second: VersionKey, number: Double): Boolean {
+        val to = max(first.sourceOrder, second.sourceOrder)
+        var isAnyBefore = false
+        var isAnyAfter = false
+        for (index in firstAfter(min(first.sourceOrder, second.sourceOrder)) until inOrder.size) {
+            val (betweenNumber, betweenOrder) = inOrder[index]
+            if (betweenOrder >= to) break
+            if (betweenNumber < number) isAnyBefore = true
+            if (betweenNumber > number) isAnyAfter = true
+            if (isAnyBefore && isAnyAfter) return false
+        }
+        return true
+    }
+
+    private fun firstAfter(sourceOrder: Long): Int {
+        var low = 0
+        var high = inOrder.size
+        while (low < high) {
+            val middle = (low + high) ushr 1
+            if (inOrder[middle].second > sourceOrder) high = middle else low = middle + 1
+        }
+        return low
+    }
+}
 
 private class VersionEntry(key: VersionKey) {
     // Entries without a scanlator count as one scanlator, so two of them are never versions of each other
@@ -75,21 +140,23 @@ private class VersionEntry(key: VersionKey) {
     val language = key.language?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
 }
 
-private class VersionSet(val firstIndex: Int) {
-    private val scanlators = HashSet<String>()
-    private var volume: Double? = null
-    private var language: String? = null
+private class VersionSet(index: Int, entry: VersionEntry) {
+    val members = mutableListOf(index)
+    private val scanlators = entry.scanlators.toHashSet()
+    private var volume: Double? = entry.volume
+    private var language: String? = entry.language
 
-    fun accepts(entry: VersionEntry): Boolean {
-        return entry.scanlators.none { it in scanlators } &&
-            (volume == null || entry.volume == null || volume == entry.volume) &&
-            (language == null || entry.language == null || language == entry.language)
+    fun accepts(other: VersionSet): Boolean {
+        return other.scanlators.none { it in scanlators } &&
+            (volume == null || other.volume == null || volume == other.volume) &&
+            (language == null || other.language == null || language == other.language)
     }
 
-    fun add(entry: VersionEntry) {
-        scanlators += entry.scanlators
-        volume = volume ?: entry.volume
-        language = language ?: entry.language
+    fun add(other: VersionSet) {
+        members += other.members
+        scanlators += other.scanlators
+        volume = volume ?: other.volume
+        language = language ?: other.language
     }
 }
 
@@ -212,17 +279,31 @@ fun List<Chapter>.newChapters(added: List<Chapter>): List<Chapter> {
         .map { versions -> versions.leadVersion({ it.asVersion() }, preference) }
 }
 
+/**
+ * Entries of several series that can be versions of others, and where the entries lie that their sources list
+ * between them, without the rest of the series' lists.
+ */
+data class VersionCandidates(val versions: List<ChapterVersion>, val between: List<ListedEntry> = emptyList()) {
+    /** Each series' entries split into chapters, each a list of its versions. */
+    fun chaptersBySeries(): Map<Long, List<List<ChapterVersion>>> {
+        val betweenBySeries = between.groupBy { it.mangaId }
+        return versions.groupBy { it.mangaId }.mapValues { (mangaId, seriesVersions) ->
+            seriesVersions.groupVersions(betweenBySeries[mangaId].orEmpty()) { it.key }
+        }
+    }
+}
+
 /** The versions of a series' chapters beyond the first of each, all of them and the read ones. */
 data class ExtraVersions(val total: Long, val read: Long)
 
 /**
- * How many entries more than chapters each series has, among [this], which must hold every entry of a series that
- * shares a number with another. Counting one chapter per entry overcounts by that much.
+ * How many entries more than chapters each series has, among [VersionCandidates.versions], which must hold every entry
+ * of a series that shares a number with another. Counting one chapter per entry overcounts by that much.
  */
-fun List<ChapterVersion>.extraVersionsBySeries(): Map<Long, ExtraVersions> {
-    return groupBy { it.mangaId }
-        .mapValues { (_, seriesVersions) ->
-            val shared = seriesVersions.groupVersions { it.key }.filter { it.size > 1 }
+fun VersionCandidates.extraVersionsBySeries(): Map<Long, ExtraVersions> {
+    return chaptersBySeries()
+        .mapValues { (_, chapters) ->
+            val shared = chapters.filter { it.size > 1 }
             ExtraVersions(
                 total = shared.sumOf { it.size - 1L },
                 read = shared.sumOf { versions ->
@@ -234,9 +315,9 @@ fun List<ChapterVersion>.extraVersionsBySeries(): Map<Long, ExtraVersions> {
         .filterValues { it.total > 0 }
 }
 
-/** [this] with every chapter counted once, however many versions it has, going by the library's [versions]. */
-fun List<LibraryManga>.countingVersionsOnce(versions: List<ChapterVersion>): List<LibraryManga> {
-    val extras = versions.extraVersionsBySeries()
+/** [this] with every chapter counted once, however many versions it has, going by the library's [candidates]. */
+fun List<LibraryManga>.countingVersionsOnce(candidates: VersionCandidates): List<LibraryManga> {
+    val extras = candidates.extraVersionsBySeries()
     if (extras.isEmpty()) return this
     return map { libraryManga ->
         val extra = extras[libraryManga.id] ?: return@map libraryManga

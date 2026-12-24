@@ -1,5 +1,6 @@
 package mihon.bandit.chapter
 
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Nested
@@ -115,9 +116,10 @@ class ChapterVersionsTest {
             val unknownVolume = chapter("1", "Ember", volume = Chapter.NAN)
             val sameVolume = chapter("1", "Quill", volume = "01")
 
+            // The ones without a volume go with the nearest, volume two
             listOf(volumeOne, volumeTwo, noVolume, unknownVolume, sameVolume).groupVersions().ids() shouldBe listOf(
-                listOf(volumeOne.id, noVolume.id, unknownVolume.id, sameVolume.id),
-                listOf(volumeTwo.id),
+                listOf(volumeOne.id, sameVolume.id),
+                listOf(volumeTwo.id, noVolume.id, unknownVolume.id),
             )
         }
 
@@ -139,8 +141,8 @@ class ChapterVersionsTest {
             val alsoEnglish = chapter("3", "Ember", language = "EN")
 
             listOf(english, spanish, unknown, alsoEnglish).groupVersions().ids() shouldBe listOf(
-                listOf(english.id, unknown.id, alsoEnglish.id),
-                listOf(spanish.id),
+                listOf(english.id, alsoEnglish.id),
+                listOf(spanish.id, unknown.id),
             )
         }
 
@@ -151,7 +153,7 @@ class ChapterVersionsTest {
             val tidal = chapter("7", "Tidal")
 
             listOf(joint, harbor, tidal).groupVersions().ids() shouldBe
-                listOf(listOf(joint.id, tidal.id), listOf(harbor.id))
+                listOf(listOf(joint.id), listOf(harbor.id, tidal.id))
         }
 
         @Test
@@ -176,14 +178,90 @@ class ChapterVersionsTest {
         }
 
         @Test
-        fun `a scanlator with the number once goes with the first of the others`() {
+        fun `a scanlator with the number once goes with the nearest of the others`() {
             val harborNew = chapter("5", "Harbor", order = 0)
             val harborOld = chapter("5", "Harbor", order = 1)
             val vellum = chapter("5", "Vellum", order = 2)
             val tidal = chapter("5", "Tidal", order = 3)
 
             listOf(harborNew, harborOld, vellum, tidal).groupVersions().ids() shouldBe
-                listOf(listOf(harborNew.id, vellum.id, tidal.id), listOf(harborOld.id))
+                listOf(listOf(harborNew.id), listOf(harborOld.id, vellum.id, tidal.id))
+        }
+
+        /** A series listed newest first: [newSeason] above [oldSeason], each from its highest number down. */
+        private fun seasons(
+            oldSeason: List<Pair<Int, List<String>>>,
+            newSeason: List<Pair<Int, List<String>>>,
+        ): Pair<List<Chapter>, List<Chapter>> {
+            var order = 0L
+            fun season(
+                numbers: List<Pair<Int, List<String>>>,
+                read: Boolean,
+            ) = numbers.flatMap { (number, scanlators) ->
+                scanlators.map { chapter(number.toString(), it, order = order++, read = read) }
+            }
+            val new = season(newSeason, read = false)
+            val old = season(oldSeason, read = true)
+            return new to old
+        }
+
+        @Test
+        fun `a new season's chapter stays apart from the old season's with the same number`() {
+            val (newSeason, oldSeason) = seasons(
+                oldSeason = (8 downTo 1).map { it to listOf("Harbor", "Vellum") },
+                newSeason = (5 downTo 1).map { it to listOf("Harbor") },
+            )
+
+            val chapters = (newSeason + oldSeason).groupVersions()
+
+            newSeason.forEach { chapter -> chapters.single { chapter in it } shouldBe listOf(chapter) }
+            oldSeason.chunked(2).forEach { (harbor, vellum) -> chapters shouldContain listOf(harbor, vellum) }
+        }
+
+        @Test
+        fun `a new season by another scanlator stays apart from the old season`() {
+            val (newSeason, oldSeason) = seasons(
+                oldSeason = (8 downTo 1).map { it to listOf("Harbor") },
+                newSeason = (3 downTo 1).map { it to listOf("Vellum") },
+            )
+
+            val chapters = (newSeason + oldSeason).groupVersions()
+
+            newSeason.filter { it.chapterNumber > 1 }.forEach { chapter ->
+                chapters.single { chapter in it } shouldBe listOf(chapter)
+            }
+        }
+
+        @Test
+        fun `chapters both seasons have pair up within their season`() {
+            val (newSeason, oldSeason) = seasons(
+                oldSeason = (8 downTo 1).map { it to listOf("Harbor", "Vellum") },
+                newSeason = (5 downTo 1).map { it to listOf("Vellum", "Harbor") },
+            )
+
+            val chapters = (newSeason + oldSeason).groupVersions()
+
+            (newSeason.chunked(2) + oldSeason.chunked(2)).forEach { versions -> chapters shouldContain versions }
+        }
+
+        @Test
+        fun `a late version listed among newer chapters is a version`() {
+            val late = chapter("60", "Vellum", order = 0)
+            val newer = chapter("61", "Harbor", order = 1)
+            val harbor = chapter("60", "Harbor", order = 2)
+            val older = chapter("59", "Harbor", order = 3)
+
+            listOf(late, newer, harbor, older).groupVersions().ids() shouldBe
+                listOf(listOf(late.id, harbor.id), listOf(newer.id), listOf(older.id))
+        }
+
+        @Test
+        fun `versions the source lists at the same place are a chapter`() {
+            val harbor = chapter("58", "Harbor", order = 0)
+            val vellum = chapter("58", "Vellum", order = 0)
+            val earlier = chapter("57", "Harbor", order = 1)
+
+            listOf(harbor, vellum, earlier).groupVersions().size shouldBe 2
         }
 
         @Test
@@ -414,6 +492,17 @@ class ChapterVersionsTest {
             row(2, chapter("1.5", "Vellum")),
         )
 
-        rows.extraVersionsBySeries() shouldBe mapOf(1L to ExtraVersions(total = 3, read = 1))
+        VersionCandidates(rows).extraVersionsBySeries() shouldBe mapOf(1L to ExtraVersions(total = 3, read = 1))
+    }
+
+    @Test
+    fun `extra versions go by what the source lists between them`() {
+        val newSeason = chapter("5", "Vellum", order = 0).asVersion()
+        val oldSeason = chapter("5", "Harbor", order = 10).asVersion()
+        val between = listOf(ListedEntry(mangaId = 1, number = 4.0, sourceOrder = 1), ListedEntry(1, 6.0, 9))
+
+        VersionCandidates(listOf(newSeason, oldSeason)).extraVersionsBySeries() shouldBe
+            mapOf(1L to ExtraVersions(total = 1, read = 0))
+        VersionCandidates(listOf(newSeason, oldSeason), between).extraVersionsBySeries() shouldBe emptyMap()
     }
 }

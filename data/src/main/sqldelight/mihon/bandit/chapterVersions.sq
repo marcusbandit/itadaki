@@ -61,3 +61,71 @@ FROM (
 ) AS V
 WHERE V.whole_count > 1
 AND V.has_update;
+
+-- Where the chapters lie that the source lists between entries of libraryVersions with one whole number but apart, so
+-- that a new season's chapters can be told from the old season's with the same numbers
+libraryBetween:
+WITH Listed AS (
+    SELECT C.manga_id, C.remote_number, C.remote_order, CAST(C.remote_number AS INTEGER) AS whole
+    FROM chapter C
+    WHERE C.remote_number GLOB '[0-9]*'
+    AND C.manga_id IN (SELECT id FROM manga WHERE user_favorite_at IS NOT NULL)
+    AND (
+        NOT EXISTS (SELECT 1 FROM excluded_scanlator X WHERE X.manga_id = C.manga_id)
+        OR EXISTS (
+            SELECT 1
+            FROM chapter EC
+            JOIN json_each(iif(json_array_length(EC.remote_scanlators) = 0, '[""]', EC.remote_scanlators)) S
+            WHERE EC.id = C.id
+            AND S.value NOT IN (SELECT scanlator FROM excluded_scanlator X WHERE X.manga_id = EC.manga_id)
+        )
+    )
+),
+Apart AS (
+    SELECT manga_id, min(remote_order) AS first_order, max(remote_order) AS last_order
+    FROM Listed
+    GROUP BY manga_id, whole
+    HAVING count(*) > 1 AND max(remote_order) - min(remote_order) >= count(DISTINCT remote_order)
+)
+SELECT DISTINCT L.manga_id, L.remote_number, L.remote_order
+FROM Listed L
+JOIN Apart A ON A.manga_id = L.manga_id AND L.remote_order > A.first_order AND L.remote_order < A.last_order;
+
+-- The same as libraryBetween for versionsOfUpdates
+updatesBetween:
+WITH Listed AS (
+    SELECT
+        C.manga_id, C.remote_number, C.remote_order, CAST(C.remote_number AS INTEGER) AS whole,
+        C.state_date_fetch > M.user_favorite_at AND C.remote_date_upload > :after AS is_update
+    FROM chapter C
+    JOIN manga M ON M.id = C.manga_id
+    WHERE M.user_favorite_at IS NOT NULL
+    AND C.remote_number GLOB '[0-9]*'
+    AND C.manga_id IN (
+        SELECT U.manga_id
+        FROM chapter U
+        JOIN manga UM ON UM.id = U.manga_id
+        WHERE UM.user_favorite_at IS NOT NULL
+        AND U.state_date_fetch > UM.user_favorite_at
+        AND U.remote_date_upload > :after
+    )
+    AND (
+        NOT EXISTS (SELECT 1 FROM excluded_scanlator X WHERE X.manga_id = C.manga_id)
+        OR EXISTS (
+            SELECT 1
+            FROM chapter EC
+            JOIN json_each(iif(json_array_length(EC.remote_scanlators) = 0, '[""]', EC.remote_scanlators)) S
+            WHERE EC.id = C.id
+            AND S.value NOT IN (SELECT scanlator FROM excluded_scanlator X WHERE X.manga_id = EC.manga_id)
+        )
+    )
+),
+Apart AS (
+    SELECT manga_id, min(remote_order) AS first_order, max(remote_order) AS last_order
+    FROM Listed
+    GROUP BY manga_id, whole
+    HAVING count(*) > 1 AND max(is_update) AND max(remote_order) - min(remote_order) >= count(DISTINCT remote_order)
+)
+SELECT DISTINCT L.manga_id, L.remote_number, L.remote_order
+FROM Listed L
+JOIN Apart A ON A.manga_id = L.manga_id AND L.remote_order > A.first_order AND L.remote_order < A.last_order;

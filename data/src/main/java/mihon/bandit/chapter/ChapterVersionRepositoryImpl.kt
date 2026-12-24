@@ -16,12 +16,22 @@ class ChapterVersionRepositoryImpl(
     private val database: Database,
 ) : ChapterVersionRepository {
 
-    override suspend fun getLibraryVersions(): List<ChapterVersion> {
-        return database.chapterVersionsQueries.libraryVersions(::mapVersion).awaitAsList()
+    override suspend fun getLibraryVersions(): VersionCandidates {
+        return VersionCandidates(
+            versions = database.chapterVersionsQueries.libraryVersions(::mapVersion).awaitAsList(),
+            between = database.chapterVersionsQueries.libraryBetween(::mapListedEntry).awaitAsList(),
+        )
     }
 
-    override suspend fun getVersionsOfUpdates(after: Instant): List<ChapterVersion> {
-        return database.chapterVersionsQueries.versionsOfUpdates(after, ::mapVersion).awaitAsList()
+    override suspend fun getVersionsOfUpdates(after: Instant): VersionCandidates {
+        return VersionCandidates(
+            versions = database.chapterVersionsQueries.versionsOfUpdates(after, ::mapVersion).awaitAsList(),
+            between = database.chapterVersionsQueries.updatesBetween(after, ::mapListedEntry).awaitAsList(),
+        )
+    }
+
+    private fun mapListedEntry(mangaId: Long, remoteNumber: String?, remoteOrder: Long): ListedEntry {
+        return ListedEntry(mangaId = mangaId, number = remoteNumber.toChapterNumber(), sourceOrder = remoteOrder)
     }
 
     private fun mapVersion(

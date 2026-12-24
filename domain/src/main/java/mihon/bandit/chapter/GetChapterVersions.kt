@@ -9,7 +9,7 @@ class GetChapterVersions(
 ) {
 
     /** Every version of the chapters that Updates lists as uploaded after [after]. */
-    suspend fun awaitForUpdates(after: Instant): List<ChapterVersion> {
+    suspend fun awaitForUpdates(after: Instant): VersionCandidates {
         return repository.getVersionsOfUpdates(after)
     }
 }
