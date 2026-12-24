@@ -98,6 +98,22 @@ class UpdateVersionsTest {
     }
 
     @Test
+    fun `a chapter shows the download of a version that the filters left out`() {
+        // Only the bookmarked version is listed, and the other one is downloaded
+        val harbor = update(1, "Harbor")
+        val versions = listOf(version(1, "60", "Harbor", bookmark = true), version(2, "60", "Vellum"))
+        val bookmarkedOnly = updatesFilter(DISABLED, DISABLED, bookmarked = ENABLED_IS, DISABLED)
+        val downloadedOnly = updatesFilter(DISABLED, DISABLED, DISABLED, downloaded = ENABLED_IS)
+        val vellumDownloaded = { _: UpdatesWithRelations, versionId: Long ->
+            if (versionId == 2L) Download.State.DOWNLOADED else Download.State.NOT_DOWNLOADED
+        }
+
+        val merged = listOf(harbor).mergeVersions(VersionCandidates(versions), bookmarkedOnly, vellumDownloaded)
+        merged.single().downloadStateProvider() shouldBe Download.State.DOWNLOADED
+        listOf(harbor).mergeVersions(VersionCandidates(versions), downloadedOnly, vellumDownloaded).size shouldBe 1
+    }
+
+    @Test
     fun `a chapter is unread again once every version is`() {
         val vellum = update(2, "Vellum")
         val read = listOf(version(1, "60", "Harbor", read = true), version(2, "60", "Vellum"))

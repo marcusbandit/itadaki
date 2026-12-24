@@ -32,11 +32,11 @@ WHERE V.whole_count > 1;
 versionsOfUpdates:
 SELECT
     V.id, V.manga_id, V.remote_number, V.remote_volume, V.remote_language, V.remote_scanlators, V.remote_order,
-    V.user_read, V.user_bookmark, V.user_last_page_read
+    V.user_read, V.user_bookmark, V.user_last_page_read, V.remote_name, V.remote_url
 FROM (
     SELECT
         C.id, C.manga_id, C.remote_number, C.remote_volume, C.remote_language, C.remote_scanlators, C.remote_order,
-        C.user_read, C.user_bookmark, C.user_last_page_read,
+        C.user_read, C.user_bookmark, C.user_last_page_read, C.remote_name, C.remote_url,
         count(*) OVER (PARTITION BY C.manga_id, CAST(C.remote_number AS INTEGER)) AS whole_count,
         max(C.state_date_fetch > M.user_favorite_at AND C.remote_date_upload > :after)
             OVER (PARTITION BY C.manga_id, CAST(C.remote_number AS INTEGER)) AS has_update

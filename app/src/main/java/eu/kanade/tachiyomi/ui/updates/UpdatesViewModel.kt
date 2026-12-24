@@ -197,9 +197,20 @@ class UpdatesViewModel(
             bookmarked = queryPreferences.filterBookmarked,
             downloaded = itemPreferences.filterDownloaded,
         )
+        val queuedDownloads = downloadManager.getQueuedDownloadsByChapterId()
         updates
-            .toUpdateItems()
-            .mergeVersions(versions, keep)
+            .toUpdateItems(queuedDownloads)
+            .mergeVersions(versions.candidates, keep) { listed, versionId ->
+                val files = versions.files.getValue(versionId)
+                downloadState(
+                    queued = queuedDownloads[versionId],
+                    chapterName = files.name,
+                    scanlator = files.scanlator,
+                    chapterUrl = files.url,
+                    mangaTitle = listed.mangaTitle,
+                    sourceId = listed.sourceId,
+                )
+            }
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope + subscriberGate, SharingStarted.Eagerly, null)
@@ -231,29 +242,40 @@ class UpdatesViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope + subscriberGate, subscriberGate.whileSubscribed(5.seconds), State())
 
-    private fun List<UpdatesWithRelations>.toUpdateItems(): List<UpdatesItem> {
-        val queuedDownloads = downloadManager.getQueuedDownloadsByChapterId()
+    private fun List<UpdatesWithRelations>.toUpdateItems(queuedDownloads: Map<Long, Download>): List<UpdatesItem> {
         return this
             .map { update ->
-                val activeDownload = queuedDownloads[update.chapterId]
-                val downloaded = downloadManager.isChapterDownloaded(
-                    update.chapterName,
-                    update.scanlator,
-                    update.chapterUrl,
-                    update.mangaTitle,
-                    update.sourceId,
+                val downloadState = downloadState(
+                    queued = queuedDownloads[update.chapterId],
+                    chapterName = update.chapterName,
+                    scanlator = update.scanlator,
+                    chapterUrl = update.chapterUrl,
+                    mangaTitle = update.mangaTitle,
+                    sourceId = update.sourceId,
                 )
-                val downloadState = when {
-                    activeDownload != null -> activeDownload.status
-                    downloaded -> Download.State.DOWNLOADED
-                    else -> Download.State.NOT_DOWNLOADED
-                }
                 UpdatesItem(
                     update = update,
                     downloadStateProvider = { downloadState },
                     downloadProgressProvider = { downloadProgress[update.chapterId] ?: 0 },
                 )
             }
+    }
+
+    private fun downloadState(
+        queued: Download?,
+        chapterName: String,
+        scanlator: String?,
+        chapterUrl: String,
+        mangaTitle: String,
+        sourceId: Long,
+    ): Download.State {
+        return when {
+            queued != null -> queued.status
+            downloadManager.isChapterDownloaded(chapterName, scanlator, chapterUrl, mangaTitle, sourceId) -> {
+                Download.State.DOWNLOADED
+            }
+            else -> Download.State.NOT_DOWNLOADED
+        }
     }
 
     suspend fun updateLibrary(): Boolean {

@@ -15,5 +15,5 @@ interface ChapterVersionRepository {
      * The entries that can be versions of a chapter that Updates lists as uploaded after [after], minus the excluded
      * scanlators' ones.
      */
-    fun subscribeVersionsOfUpdates(after: Instant): Flow<VersionCandidates>
+    fun subscribeVersionsOfUpdates(after: Instant): Flow<UpdateVersions>
 }

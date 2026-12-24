@@ -10,7 +10,7 @@ class GetChapterVersions(
 ) {
 
     /** Every version of the chapters that Updates lists as uploaded after [after], again whenever a chapter changes. */
-    fun subscribeForUpdates(after: Instant): Flow<VersionCandidates> {
+    fun subscribeForUpdates(after: Instant): Flow<UpdateVersions> {
         return repository.subscribeVersionsOfUpdates(after)
     }
 }

@@ -381,6 +381,12 @@ fun List<Chapter>.firstReleases(): List<Chapter> {
     }
 }
 
+/** Every version of the chapters Updates lists, and what finds each one's download, by its id. */
+data class UpdateVersions(val candidates: VersionCandidates, val files: Map</* Chapter */ Long, VersionFiles>)
+
+/** What finds a version's download in its series' folder. */
+data class VersionFiles(val name: String, val scanlator: String?, val url: String)
+
 /**
  * Entries of several series that can be versions of others, and where the entries lie that their sources list
  * between them, without the rest of the series' lists.

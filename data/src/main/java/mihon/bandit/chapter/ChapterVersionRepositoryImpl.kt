@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.map
 import tachiyomi.data.Database
 import tachiyomi.data.subscribeToList
 import tachiyomi.domain.chapter.model.toChapterNumber
+import tachiyomi.domain.chapter.model.toScanlator
 import kotlin.time.Instant
 
 @Inject
@@ -46,15 +47,50 @@ class ChapterVersionRepositoryImpl(
             .toMap()
     }
 
-    override fun subscribeVersionsOfUpdates(after: Instant): Flow<VersionCandidates> {
+    override fun subscribeVersionsOfUpdates(after: Instant): Flow<UpdateVersions> {
         val queries = database.chapterVersionsQueries
-        return queries.versionsOfUpdates(after, ::mapVersion).subscribeToList().map { versions ->
-            VersionCandidates(versions, between = queries.updatesBetween(after, ::mapListedEntry).awaitAsList())
+        return queries.versionsOfUpdates(after, ::mapVersionWithFiles).subscribeToList().map { rows ->
+            UpdateVersions(
+                candidates = VersionCandidates(
+                    versions = rows.map { (version) -> version },
+                    between = queries.updatesBetween(after, ::mapListedEntry).awaitAsList(),
+                ),
+                files = rows.associate { (version, files) -> version.key.id to files },
+            )
         }
     }
 
     private fun mapListedEntry(mangaId: Long, remoteNumber: String?, remoteOrder: Long): ListedEntry {
         return ListedEntry(mangaId = mangaId, number = remoteNumber.toChapterNumber(), sourceOrder = remoteOrder)
+    }
+
+    private fun mapVersionWithFiles(
+        id: Long,
+        mangaId: Long,
+        remoteNumber: String?,
+        remoteVolume: String?,
+        remoteLanguage: String?,
+        remoteScanlators: List<String>,
+        remoteOrder: Long,
+        userRead: Boolean,
+        userBookmark: Boolean,
+        userLastPageRead: Int,
+        remoteName: String,
+        remoteUrl: String,
+    ): Pair<ChapterVersion, VersionFiles> {
+        val version = mapVersion(
+            id = id,
+            mangaId = mangaId,
+            remoteNumber = remoteNumber,
+            remoteVolume = remoteVolume,
+            remoteLanguage = remoteLanguage,
+            remoteScanlators = remoteScanlators,
+            remoteOrder = remoteOrder,
+            userRead = userRead,
+            userBookmark = userBookmark,
+            userLastPageRead = userLastPageRead,
+        )
+        return version to VersionFiles(name = remoteName, scanlator = remoteScanlators.toScanlator(), url = remoteUrl)
     }
 
     private fun mapVersion(

@@ -9,15 +9,20 @@ import mihon.bandit.chapter.VersionPicker
 import mihon.bandit.chapter.chapterState
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.manga.model.applyFilter
+import tachiyomi.domain.updates.model.UpdatesWithRelations
 
 /**
  * [this] with the versions of one chapter as one update, from when the first of them came, keeping only the chapters
  * whose state [keep] holds for. [candidates] holds every version of the listed chapters, older ones too, and a chapter
- * is read, started or bookmarked when any of them is.
+ * is read, started, bookmarked or downloaded when any of them is. [downloadStateOf] tells the download state of a
+ * version that isn't listed, by its id, given the update listed for its chapter.
  */
 internal fun List<UpdatesItem>.mergeVersions(
     candidates: VersionCandidates,
     keep: (ChapterState) -> Boolean = { true },
+    downloadStateOf: (listed: UpdatesWithRelations, versionId: Long) -> Download.State = { _, _ ->
+        Download.State.NOT_DOWNLOADED
+    },
 ): List<UpdatesItem> {
     val versionsById = candidates.versions.associateBy { it.key.id }
     val chaptersBySeries = candidates.chaptersBySeries()
@@ -38,9 +43,16 @@ internal fun List<UpdatesItem>.mergeVersions(
             if (chapter == null || chapter.size == 1) {
                 return@mapNotNull items.single().takeIf { keep(it.ownState()) }
             }
+            val listedById = items.associateBy { it.update.chapterId }
+            // A filter may leave out the version that has the download
+            val downloadStates = chapter.associate { version ->
+                val versionId = version.key.id
+                val listedState = listedById[versionId]?.downloadStateProvider?.invoke()
+                versionId to (listedState ?: downloadStateOf(items.first().update, versionId))
+            }
             val state = chapter.chapterState(
-                downloaded = items.any { it.downloadStateProvider() == Download.State.DOWNLOADED },
-                queued = items.any { it.downloadStateProvider() in Queued },
+                downloaded = Download.State.DOWNLOADED in downloadStates.values,
+                queued = downloadStates.values.any { it in Queued },
             )
             if (!keep(state)) return@mapNotNull null
             val lead = picker.pickLead(items, preferences.getValue(items.first().update.mangaId), keep = keep)
@@ -52,8 +64,8 @@ internal fun List<UpdatesItem>.mergeVersions(
                 ),
                 // Shown as downloaded when another version is, so its copy can be deleted and no second one fetched
                 downloadStateProvider = {
-                    val leadState = lead.downloadStateProvider()
-                    val isOtherDownloaded = items.any { it.downloadStateProvider() == Download.State.DOWNLOADED }
+                    val leadState = downloadStates.getValue(lead.update.chapterId)
+                    val isOtherDownloaded = Download.State.DOWNLOADED in downloadStates.values
                     if (leadState in NotThere && isOtherDownloaded) Download.State.DOWNLOADED else leadState
                 },
                 otherVersionIds = chapter.map { it.key.id }.filter { it != lead.update.chapterId },
