@@ -2,6 +2,7 @@ package mihon.bandit.series
 
 import android.graphics.Bitmap
 import android.graphics.drawable.ColorDrawable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -172,7 +174,7 @@ private fun SeriesCover(manga: Manga, baseWidth: Dp, onClick: () -> Unit) {
             .coverTarget(manga.id)
             .shadow(elevation = 6.dp, shape = shape)
             .clip(shape)
-            .clickableNoIndication(onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick),
     )
 }
 
