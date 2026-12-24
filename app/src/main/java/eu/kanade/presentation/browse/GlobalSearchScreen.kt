@@ -72,7 +72,7 @@ internal fun GlobalSearchContent(
     fromSourceId: Long? = null,
 ) {
     LazyColumn(
-        state = rememberSearchResultsListState(),
+        state = rememberSearchResultsListState(items),
         contentPadding = contentPadding + topSmallPaddingValues,
     ) {
         searchResults(

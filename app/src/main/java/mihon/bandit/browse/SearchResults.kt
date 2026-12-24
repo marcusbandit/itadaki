@@ -131,14 +131,21 @@ internal fun LazyListScope.searchResults(
 }
 
 /**
- * The state for a list of [searchResults]. It holds the list at its top until the reader scrolls it, since the list
- * would otherwise follow the first card down when that card moves to a later group.
+ * The state for a list of [searchResults] of [items]. It holds the list at its top until the reader scrolls it, since
+ * the list would otherwise follow the first card down when that card moves to a later group, and again for each new
+ * search.
  */
 @Composable
-internal fun rememberSearchResultsListState(): LazyListState {
+internal fun rememberSearchResultsListState(items: Map<*, SearchItemResult>): LazyListState {
     val state = rememberLazyListState()
     var scrolled by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(state) {
+    // A new search starts with no results, as every source searches or none is shown until it has titles
+    val hasNoResults = items.values.all { it == SearchItemResult.Loading }
+    LaunchedEffect(hasNoResults) {
+        if (hasNoResults) scrolled = false
+    }
+    LaunchedEffect(state, scrolled) {
+        if (scrolled) return@LaunchedEffect
         snapshotFlow { state.isScrollInProgress }.first { it }
         scrolled = true
     }
