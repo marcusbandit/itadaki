@@ -37,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -537,6 +539,7 @@ fun MangaScreenLargeImpl(
 
     val insetPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues()
     var topBarHeight by remember { mutableIntStateOf(0) }
+    var actionRowBottom by remember { mutableIntStateOf(0) }
 
     val chapterListState = rememberLazyListState()
     val infoScrollState = rememberScrollState()
@@ -600,6 +603,29 @@ fun MangaScreenLargeImpl(
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        floatingActionButton = {
+            // The page's own button does the same while it's on screen
+            val isActionRowGone by remember {
+                derivedStateOf { infoScrollState.value > actionRowBottom - topBarHeight }
+            }
+            val isFABVisible = isActionRowGone && state.hasUnreadChapters && !isAnySelected
+            SmallExtendedFloatingActionButton(
+                text = {
+                    Text(
+                        text = stringResource(
+                            if (state.hasReadChapters) MR.strings.action_resume else MR.strings.action_start,
+                        ),
+                    )
+                },
+                icon = { Icon(imageVector = MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null) },
+                onClick = onContinueReading,
+                expanded = chapterListState.shouldExpandFAB(),
+                modifier = Modifier.animateFloatingActionButton(
+                    visible = isFABVisible,
+                    alignment = Alignment.BottomEnd,
+                ),
+            )
+        },
     ) { contentPadding ->
         PullRefresh(
             refreshing = state.isRefreshingData,
@@ -642,6 +668,7 @@ fun MangaScreenLargeImpl(
                             onWebViewClicked = onWebViewClicked,
                             onWebViewLongClicked = onWebViewLongClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
+                            modifier = Modifier.onPlaced { actionRowBottom = it.boundsInParent().bottom.toInt() },
                         )
                         ExpandableMangaDescription(
                             defaultExpandState = true,
