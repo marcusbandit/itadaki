@@ -51,6 +51,9 @@ abstract class SearchViewModel(
     private val coroutineDispatcher = Dispatchers.IO.limitedParallelism(5)
     private var searchJob: Job? = null
 
+    /** Retries still running, by source id. A new search asks those sources again itself. */
+    private val retryJobs = mutableMapOf<Long, Job>()
+
     private val enabledLanguages = sourcePreferences.enabledLanguages.get()
     private val disabledSources = sourcePreferences.disabledSources.get()
     protected val pinnedSources = sourcePreferences.pinnedSources.get()
@@ -138,6 +141,8 @@ abstract class SearchViewModel(
         this.lastSourceFilter = sourceFilter
 
         searchJob?.cancel()
+        retryJobs.values.forEach { it.cancel() }
+        retryJobs.clear()
 
         searchJob = viewModelScope.launch(Dispatchers.IO) {
             val sources = getSelectedSources()
@@ -176,9 +181,10 @@ abstract class SearchViewModel(
     fun retry(source: Source) {
         val query = lastQuery ?: return
         updateItem(source, SearchItemResult.Loading)
-        viewModelScope.launch(Dispatchers.IO) {
+        retryJobs[source.id]?.cancel()
+        retryJobs[source.id] = viewModelScope.launch(Dispatchers.IO) {
             val result = searchSource(source, query)
-            if (isActive && query == lastQuery) {
+            if (isActive) {
                 updateItem(source, result)
             }
         }
