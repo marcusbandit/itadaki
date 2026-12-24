@@ -92,6 +92,8 @@ class HistoryViewModel(
                 .catch { error ->
                     logcat(LogPriority.ERROR, error)
                     _events.send(Event.InternalError)
+                    // Or the screen would stay loading
+                    emit(emptyList())
                 }
                 .map { it.toHistoryUiModels() }
                 .flowOn(Dispatchers.Default)
