@@ -52,7 +52,8 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
   with the same number by one scanlator, or without one, stay apart, and so do two with chapters of lower and higher
   numbers between them in the source's list, since a new season can start its numbers again. Filters, downloads and
   the library's start button go by every version: a chapter is downloaded or bookmarked when any version is, and shows
-  the version that passes the filter.
+  the version that passes the filter. A new version of a chapter you had brings nothing new, so it doesn't notify, end
+  a hiatus or move the next update check.
 - A card above the library's covers goes on with the series you last read, while it has something left to read. It
   scrolls away with the covers, and makes way for search results once you type.
 - Updates come in one card per day, with a series' new chapters in one row. The arrow lists them one by one. What you've

@@ -6,6 +6,7 @@ import tachiyomi.domain.library.model.LibraryManga
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.time.Instant
 
 /** What tells whether two entries of a series are versions of one chapter, released by different scanlators. */
 data class VersionKey(
@@ -347,6 +348,34 @@ fun List<Chapter>.newChapters(added: List<Chapter>): List<Chapter> {
     return pickedChapters()
         .filter { chapter -> chapter.versions.all { it.id in addedIds } }
         .map { it.lead }
+}
+
+/**
+ * The first fetch date of the chapter that each new entry, by url in [addedUrls], is a new version of, for the ones
+ * that are: a version of a chapter the series had brings nothing new. [this] is the series' whole list, with the new
+ * entries in it.
+ */
+fun List<Chapter>.firstFetchesOfNewVersions(addedUrls: Set<String>): Map<String, Instant> {
+    // New entries have no id yet, so their place in the list stands in for one
+    return withIndex()
+        .toList()
+        .groupVersions { (index, chapter) -> chapter.versionKey.copy(id = index.toLong()) }
+        .flatMap { versions ->
+            val (added, had) = versions.map { it.value }.partition { it.url in addedUrls }
+            val firstFetch = had.minOfOrNull { it.dateFetch } ?: return@flatMap emptyList()
+            added.map { it.url to firstFetch }
+        }
+        .toMap()
+}
+
+/** Each chapter once, dated by the version that came first, which is when the chapter came out. */
+fun List<Chapter>.firstReleases(): List<Chapter> {
+    return groupVersions().map { versions ->
+        versions.first().copy(
+            dateUpload = versions.mapNotNull { it.dateUpload }.minOrNull(),
+            dateFetch = versions.minOf { it.dateFetch },
+        )
+    }
 }
 
 /**

@@ -6,6 +6,8 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.chapter.model.Chapter
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 class ChapterVersionsTest {
 
@@ -553,6 +555,45 @@ class ChapterVersionsTest {
                 .pickedChapters(current = oldFour, isDownloaded = { it in downloaded }) { it.downloaded }
                 .leads()
             onlyDownloaded shouldBe listOf(oldFour, oldFiveVellum, newFiveHarbor)
+        }
+    }
+
+    @Nested
+    inner class Releases {
+
+        private val day = Instant.fromEpochSeconds(1_700_000_000)
+
+        @Test
+        fun `a new version of a chapter the series had keeps its first fetch date`() {
+            val four = chapter("4", "Harbor", order = 3).copy(url = "4h", dateFetch = day)
+            val fiveHarbor = chapter("5", "Harbor", order = 2).copy(url = "5h", dateFetch = day + 1.days)
+            val fiveVellum = chapter("5", "Vellum", order = 1).copy(url = "5v", dateFetch = day + 9.days)
+            val six = chapter("6", "Vellum", order = 0).copy(url = "6v", dateFetch = day + 9.days)
+
+            listOf(four, fiveHarbor, fiveVellum, six).firstFetchesOfNewVersions(setOf("5v", "6v")) shouldBe
+                mapOf("5v" to day + 1.days)
+        }
+
+        @Test
+        fun `a new season's chapter is no version of the old season's`() {
+            val oldFive = chapter("5", "Vellum", order = 7).copy(url = "old", dateFetch = day, read = true)
+            val oldSix = chapter("6", "Vellum", order = 6).copy(url = "6")
+            val newSeason = (1..4).map { chapter("$it", "Harbor", order = 5L - it).copy(url = "new$it") }
+            val newFive = chapter("5", "Harbor", order = 0).copy(url = "new5", dateFetch = day + 90.days)
+            val listed = listOf(oldFive, oldSix) + newSeason + newFive
+
+            listed.firstFetchesOfNewVersions(setOf("new5") + newSeason.map { it.url }) shouldBe emptyMap()
+        }
+
+        @Test
+        fun `a chapter came out when its first version did`() {
+            val harbor = chapter("5", "Harbor", order = 1).copy(dateUpload = day, dateFetch = day)
+            val vellum = chapter("5", "Vellum", order = 0).copy(dateUpload = day + 400.days, dateFetch = day + 400.days)
+
+            val release = listOf(harbor, vellum).firstReleases().single()
+
+            release.dateUpload shouldBe day
+            release.dateFetch shouldBe day
         }
     }
 

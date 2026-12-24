@@ -6,6 +6,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
+import mihon.bandit.chapter.firstReleases
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
@@ -39,7 +40,7 @@ class FetchInterval(
             ReleaseSchedule.fixed(-manga.fetchInterval, lastUpdate ?: today)
         } else {
             val chapters = getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true)
-            ReleaseSchedule.estimate(chapters, timeZone, today)
+            ReleaseSchedule.estimate(chapters.firstReleases(), timeZone, today)
         }
 
         val expected = manga.nextUpdate

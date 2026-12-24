@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import mihon.bandit.chapter.firstFetchesOfNewVersions
 import mihon.bandit.chapter.newChapters
 import tachiyomi.data.chapter.ChapterSanitizer
 import tachiyomi.domain.chapter.interactor.ShouldUpdateDbChapter
@@ -208,10 +209,13 @@ class SyncChaptersWithSource(
         val markDuplicateAsRead = libraryPreferences.markDuplicateReadChapterAsRead.get()
             .contains(LibraryPreferences.MARK_DUPLICATE_CHAPTER_READ_NEW)
 
+        val excludedScanlators = getExcludedScanlators.await(manga.id).toHashSet()
+        fun Chapter.isExcluded() = scanlators.isNotEmpty() && scanlators.all { it in excludedScanlators }
+
         // Date fetch is set in such a way that the upper ones will have bigger value than the lower ones
         // Sources MUST return the chapters from most to less recent, which is common.
         var itemCount = newChapters.size
-        val toAdd = newChapters.map { toAddItem ->
+        val toAddFetched = newChapters.map { toAddItem ->
             var chapter = toAddItem.copy(dateFetch = nowInstant + (itemCount--).milliseconds)
 
             if (chapter.chapterNumber in readChapterNumbers && markDuplicateAsRead) {
@@ -236,20 +240,30 @@ class SyncChaptersWithSource(
             chapter
         }
 
+        // A new version of a chapter the series had keeps the chapter's fetch date, as nothing new came out
+        val toAddByUrl = toAddFetched.associateBy { it.url }
+        val firstFetchesOfVersions = recognizedChapters
+            .mapNotNull { chapter ->
+                toAddByUrl[chapter.url] ?: dbChaptersByUrl[chapter.url]?.let { chapter.copy(dateFetch = it.dateFetch) }
+            }
+            .filterNot { it.isExcluded() }
+            .firstFetchesOfNewVersions(toAddByUrl.keys)
+        val toAdd = toAddFetched.map { chapter ->
+            firstFetchesOfVersions[chapter.url]?.let { chapter.copy(dateFetch = it) } ?: chapter
+        }
+
         val added = chapterRepository.updateFromRemote(
             removedIds = removedChapters.map { it.id },
             added = toAdd,
             updated = updatedChapters,
         )
 
-        val excludedScanlators = getExcludedScanlators.await(manga.id).toHashSet()
-        fun Chapter.isExcluded() = scanlators.isNotEmpty() && scanlators.all { it in excludedScanlators }
-
         // A first fetch lists the back catalogue, and chapters coming back under a deleted number were out already
         val foundRelease = dbChapters.isNotEmpty() &&
             toAdd.any { chapter ->
                 !chapter.isExcluded() &&
-                    !(chapter.isRecognizedNumber && chapter.chapterNumber in deletedChapterNumbers)
+                    !(chapter.isRecognizedNumber && chapter.chapterNumber in deletedChapterNumbers) &&
+                    chapter.url !in firstFetchesOfVersions
             }
 
         // Set this manga as updated since chapters were changed
