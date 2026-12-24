@@ -26,8 +26,8 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.domain.base.BasePreferences
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import mihon.bandit.hidden.HiddenManga
 import mihon.core.metro.AppCoroutineScope
@@ -55,8 +55,9 @@ fun ChangeCategoryDialog(
     onConfirm: (include: List<Long>, exclude: List<Long>) -> Unit,
 ) {
     val viewModel = metroViewModel<StatusChoiceViewModel>()
-    val loadedChoice by produceState<StatusChoice?>(null, manga) { value = viewModel.load(manga) }
-    val choice = loadedChoice ?: return
+    val choice = remember(manga, initialSelection) { viewModel.choice(manga, initialSelection.map { it.value }) }
+    // Shows up a moment after the dialog, which would otherwise wait for it
+    val currentStatus by produceState<ReadingStatus?>(null, choice) { value = viewModel.status(choice.manga) }
 
     val (statusCategories, ownCategories) = initialSelection.partition { it.value.id in choice.statusCategoryIds }
     if (choice.isNew && choice.manga.isEmpty() && ownCategories.isEmpty()) {
@@ -68,21 +69,22 @@ fun ChangeCategoryDialog(
         return
     }
 
-    var status by remember(choice) { mutableStateOf(choice.status) }
+    var pickedStatus by remember(choice) { mutableStateOf<ReadingStatus?>(null) }
+    val status = pickedStatus ?: currentStatus
     CategoryDialog(
         initialSelection = ownCategories,
         onDismissRequest = onDismissRequest,
         onEditCategories = onEditCategories,
         onConfirm = { include, exclude ->
-            val pickedStatus = status?.takeIf { choice.manga.isNotEmpty() && (choice.isNew || it != choice.status) }
-            if (pickedStatus == null) {
+            val newStatus = status?.takeIf { choice.manga.isNotEmpty() && (choice.isNew || it != currentStatus) }
+            if (newStatus == null) {
                 val keptCategoryIds = statusCategories
                     .filter { it is CheckboxState.State.Checked }
                     .map { it.value.id }
                 onConfirm(include + keptCategoryIds, exclude)
             } else {
                 onConfirm(include, exclude + choice.statusCategoryIds)
-                viewModel.setStatus(choice.manga, pickedStatus)
+                viewModel.setStatus(choice.manga, newStatus)
             }
         },
         header = if (choice.manga.isEmpty()) {
@@ -93,7 +95,7 @@ fun ChangeCategoryDialog(
                     StatusRow(
                         label = stringResource(entry.label),
                         selected = entry == status,
-                        onClick = { status = entry },
+                        onClick = { pickedStatus = entry },
                     )
                 }
                 if (ownCategories.isNotEmpty()) {
@@ -132,13 +134,11 @@ private fun StatusRow(
  * What the dialog starts from.
  *
  * @property manga the series that can have a status, which leaves out hidden ones, as they are in no section.
- * @property status the status all of [manga] have, or null if they differ or are in Hiatus.
  * @property isNew whether the dialog adds to the library, rather than changing what's in it.
  * @property statusCategoryIds the reader's own categories named like a status.
  */
 data class StatusChoice(
     val manga: List<Manga>,
-    val status: ReadingStatus?,
     val isNew: Boolean,
     val statusCategoryIds: Set</* Category */ Long>,
 )
@@ -148,6 +148,7 @@ data class StatusChoice(
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 class StatusChoiceViewModel(
     @AppCoroutineScope private val appScope: CoroutineScope,
+    private val basePreferences: BasePreferences,
     private val getCategories: GetCategories,
     private val getChaptersByMangaId: GetChaptersByMangaId,
     private val getLibraryManga: GetLibraryManga,
@@ -156,15 +157,20 @@ class StatusChoiceViewModel(
     private val setReadingStatus: SetReadingStatus,
 ) : ViewModel() {
 
-    suspend fun load(manga: List<Manga>): StatusChoice {
-        val incognito = hiddenManga.incognito.first()
-        val shown = manga.filterNot { hiddenManga.isHidden(it) || (incognito && !it.favorite) }
+    /** Reads only what's at hand, so the dialog can show at once. [categories] are all of the reader's own. */
+    fun choice(manga: List<Manga>, categories: List<Category>): StatusChoice {
+        val incognito = basePreferences.incognitoMode.get()
         return StatusChoice(
-            manga = shown,
-            status = readingSections.statuses(asLibraryManga(shown)).distinct().singleOrNull(),
+            manga = manga.filterNot { hiddenManga.isHidden(it) || (incognito && !it.favorite) },
             isNew = manga.none { it.favorite },
-            statusCategoryIds = readingSections.statusCategoryIds(getCategories.await()),
+            statusCategoryIds = readingSections.statusCategoryIds(categories),
         )
+    }
+
+    /** The status all of [manga] have, or null if they differ or are in Hiatus. */
+    suspend fun status(manga: List<Manga>): ReadingStatus? {
+        if (manga.isEmpty()) return null
+        return readingSections.statuses(asLibraryManga(manga)).distinct().singleOrNull()
     }
 
     fun setStatus(manga: List<Manga>, status: ReadingStatus) {
