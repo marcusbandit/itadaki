@@ -32,6 +32,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.bandit.chapter.groupVersions
 import mihon.bandit.hidden.HiddenSources
 import mihon.domain.migration.usecases.MigrateMangaUseCase
 import mihon.domain.source.interactor.UpdateMangaFromRemote
@@ -40,6 +41,7 @@ import mihon.feature.migration.list.models.MigratingManga.SearchResult
 import mihon.feature.migration.list.search.SmartSourceSearchEngine
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChapterSummaryByMangaId
+import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
@@ -54,6 +56,7 @@ class MigrationListViewModel(
     private val getManga: GetManga,
     private val networkToLocalManga: NetworkToLocalManga,
     private val getChapterSummaryByMangaId: GetChapterSummaryByMangaId,
+    private val getChaptersByMangaId: GetChaptersByMangaId,
     private val migrateManga: MigrateMangaUseCase,
     private val updateMangaFromRemote: UpdateMangaFromRemote,
     private val hiddenSources: HiddenSources,
@@ -108,7 +111,8 @@ class MigrationListViewModel(
     private suspend fun getChapterInfo(id: Long) = getChapterSummaryByMangaId.await(id).let { summary ->
         ChapterInfo(
             latestChapter = summary.latestChapterNumber,
-            chapterCount = summary.chapterCount.toInt(),
+            // Each chapter once, however many versions it has
+            chapterCount = getChaptersByMangaId.await(id).groupVersions().size,
         )
     }
 

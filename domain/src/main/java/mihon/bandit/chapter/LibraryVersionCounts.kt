@@ -23,8 +23,7 @@ class LibraryVersionCounts(
     private var counted: Map<Long, CountedSeries>? = null
 
     suspend fun countOnce(library: List<LibraryManga>): List<LibraryManga> {
-        val fingerprints = repository.getLibraryFingerprints()
-        val counts = mutex.withLock { countsFor(fingerprints) }
+        val counts = currentCounts()
         return library.map { libraryManga ->
             val extra = counts[libraryManga.id]?.extra
             if (extra == null || extra.total == 0L) return@map libraryManga
@@ -33,6 +32,17 @@ class LibraryVersionCounts(
                 readCount = libraryManga.readCount - extra.read,
             )
         }
+    }
+
+    /** [entryCounts] of library series, by their ids, as counts of chapters. */
+    suspend fun chapterCounts(entryCounts: Map</* Manga */ Long, Long>): Map</* Manga */ Long, Long> {
+        val counts = currentCounts()
+        return entryCounts.mapValues { (mangaId, entries) -> entries - (counts[mangaId]?.extra?.total ?: 0) }
+    }
+
+    private suspend fun currentCounts(): Map<Long, CountedSeries> {
+        val fingerprints = repository.getLibraryFingerprints()
+        return mutex.withLock { countsFor(fingerprints) }
     }
 
     /** The counts of the series with these fingerprints, read again for those whose fingerprint isn't known. */

@@ -67,6 +67,14 @@ class LibraryVersionCountsTest {
     }
 
     @Test
+    fun `counts the chapters of entry counts from elsewhere`() = runTest {
+        coEvery { repository.getLibraryFingerprints() } returns mapOf(1L to first, 2L to first)
+        coEvery { repository.getLibraryVersions(setOf(1L, 2L)) } returns readTwice
+
+        counts.chapterCounts(mapOf(1L to 3L, 2L to 4L)) shouldBe mapOf(1L to 2L, 2L to 4L)
+    }
+
+    @Test
     fun `forgets series that left the library`() = runTest {
         store.saved = mapOf(
             1L to CountedSeries(first, ExtraVersions(total = 1, read = 1)),
