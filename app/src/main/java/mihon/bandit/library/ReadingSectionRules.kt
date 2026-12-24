@@ -89,19 +89,25 @@ object ReadingSectionRules {
     }
 
     /**
-     * Returns the hiatus records for [library]. An entry whose source is ON_HIATUS gets a record the first time it is
-     * seen, keeps it while the source says so, and loses it once the source status changes, which moves it back. A
-     * record the reader made is kept until a chapter arrives, and then gives way to what the source says.
+     * Returns the hiatus records for [library], by [seriesKey]. An entry whose source is ON_HIATUS gets a record the
+     * first time it is seen, keeps it while the source says so, and loses it once the source status changes, which
+     * moves it back. A record the reader made is kept until a chapter arrives, and then gives way to what the source
+     * says.
+     *
+     * @param pendingKeys the keys of series not in the database yet, as during a restore, whose records are kept as
+     *  they are. Records of the other series outside [library] are dropped.
      */
     fun reconcileHiatus(
         library: List<LibraryManga>,
-        statedStatuses: Map<Long, ReadingStatus>,
-        records: Map<Long, HiatusRecord>,
+        statedStatuses: Map</* Manga */ Long, ReadingStatus>,
+        records: Map</* Key */ String, HiatusRecord>,
         now: Instant,
-    ): Map<Long, HiatusRecord> {
-        return library
+        pendingKeys: Set<String> = emptySet(),
+    ): Map<String, HiatusRecord> {
+        val reconciled = library
             .mapNotNull { manga ->
-                val record = records[manga.id]
+                val key = seriesKey(manga.manga)
+                val record = records[key]
                 val sourceOnHiatus = manga.manga.status == MangaStatus.OnHiatus
                 val reconciled = when {
                     record?.manual == true && !hasChapterSince(manga, record) -> record
@@ -114,9 +120,10 @@ object ReadingSectionRules {
                         HiatusRecord(now.toEpochMilliseconds(), fromReading = status == ReadingStatus.Reading)
                     }
                 }
-                reconciled?.let { manga.id to it }
+                reconciled?.let { key to it }
             }
             .toMap()
+        return records.filterKeys { it in pendingKeys } + reconciled
     }
 
     /**
@@ -125,19 +132,18 @@ object ReadingSectionRules {
      */
     fun markHiatus(
         library: List<LibraryManga>,
-        records: Map<Long, HiatusRecord>,
+        records: Map</* Key */ String, HiatusRecord>,
         onHiatus: Boolean,
         now: Instant,
-    ): Map<Long, HiatusRecord> {
+    ): Map<String, HiatusRecord> {
         val nowMillis = now.toEpochMilliseconds()
         return records.toMutableMap().apply {
             library.forEach { manga ->
+                val key = seriesKey(manga.manga)
                 when {
-                    onHiatus -> put(manga.id, HiatusRecord(nowMillis, fromReading = true, manual = true))
-                    manga.manga.status == MangaStatus.OnHiatus -> {
-                        put(manga.id, HiatusRecord(nowMillis, fromReading = false))
-                    }
-                    else -> remove(manga.id)
+                    onHiatus -> put(key, HiatusRecord(nowMillis, fromReading = true, manual = true))
+                    manga.manga.status == MangaStatus.OnHiatus -> put(key, HiatusRecord(nowMillis, fromReading = false))
+                    else -> remove(key)
                 }
             }
         }

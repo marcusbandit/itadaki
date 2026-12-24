@@ -1,0 +1,92 @@
+package mihon.bandit.library
+
+import io.kotest.matchers.shouldBe
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import org.junit.jupiter.api.Test
+import tachiyomi.core.common.preference.InMemoryPreferenceStore.InMemoryPreference
+import tachiyomi.core.common.preference.Preference
+import tachiyomi.core.common.preference.PreferenceStore
+import tachiyomi.domain.manga.interactor.GetManga
+import tachiyomi.domain.manga.model.Manga
+
+class HiatusStoreTest {
+
+    private val records = InMemoryPreference<Map<String, HiatusRecord>>(HiatusStore.KEY, null, emptyMap())
+
+    private val legacyRecords = InMemoryPreference<Map<Long, HiatusRecord>>(LEGACY_KEY, null, emptyMap())
+
+    /** The series in the database, by id. */
+    private val database = mutableMapOf<Long, Manga>()
+
+    private val preferenceStore = mockk<PreferenceStore> {
+        every { getObjectFromString(HiatusStore.KEY, any<Map<String, HiatusRecord>>(), any(), any()) } returns records
+        every { getObjectFromString(LEGACY_KEY, any<Map<Long, HiatusRecord>>(), any(), any()) } returns legacyRecords
+    }
+
+    private val getManga = mockk<GetManga> {
+        coEvery { await(any<Long>()) } answers { database[firstArg()] }
+    }
+
+    @Test
+    fun `records kept by id move to their series' keys once`() = runTest {
+        add(id = 1)
+        add(id = 2)
+        legacyRecords.set(mapOf(1L to MARKED, 2L to FROM_SOURCE))
+
+        launch().get() shouldBe mapOf("10 /series/1" to MARKED, "10 /series/2" to FROM_SOURCE)
+        legacyRecords.isSet() shouldBe false
+    }
+
+    @Test
+    fun `a record whose series isn't found waits for a later launch`() = runTest {
+        add(id = 1)
+        legacyRecords.set(mapOf(1L to MARKED, 2L to FROM_SOURCE))
+
+        launch().get() shouldBe mapOf("10 /series/1" to MARKED)
+        legacyRecords.get() shouldBe mapOf(2L to FROM_SOURCE)
+
+        add(id = 2)
+        launch().get() shouldBe mapOf("10 /series/1" to MARKED, "10 /series/2" to FROM_SOURCE)
+        legacyRecords.isSet() shouldBe false
+    }
+
+    @Test
+    fun `a record already in the new place wins over the old one`() = runTest {
+        add(id = 1)
+        records.set(mapOf("10 /series/1" to FROM_SOURCE))
+        legacyRecords.set(mapOf(1L to MARKED))
+
+        launch().get() shouldBe mapOf("10 /series/1" to FROM_SOURCE)
+    }
+
+    @Test
+    fun `changes wait for the move`() = runTest {
+        add(id = 1)
+        legacyRecords.set(mapOf(1L to MARKED))
+
+        launch().changes().first() shouldBe mapOf("10 /series/1" to MARKED)
+    }
+
+    @Test
+    fun `records go into backups`() {
+        Preference.isAppState(HiatusStore.KEY) shouldBe false
+        Preference.isPrivate(HiatusStore.KEY) shouldBe false
+    }
+
+    private fun launch() = HiatusStore(preferenceStore, Json, getManga)
+
+    private fun add(id: Long) {
+        database[id] = Manga.create().copy(id = id, source = 10, url = "/series/$id")
+    }
+
+    private companion object {
+        val LEGACY_KEY = Preference.appStateKey("bandit_hiatus_records")
+        val MARKED = HiatusRecord(1_800_000_000_000, fromReading = true, manual = true)
+        val FROM_SOURCE = HiatusRecord(1_700_000_000_000, fromReading = false)
+    }
+}

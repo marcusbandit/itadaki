@@ -17,6 +17,7 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
 - Mark as on hiatus, in a series' ⋮ menu or in the library's ⋮ after long-pressing covers, puts it in Hiatus
   whatever the source says. It leaves when a new chapter arrives. While it is there, its page says On hiatus in the
   status line. Every library update checks Hiatus entries, whatever the restrictions and category settings say.
+  Backups keep which series are in Hiatus and which have left it.
 - A series in Hiatus goes on hold on its trackers, from Reading or Plan to read, and gets its earlier status there back
   when it leaves, or leaves the library. A series you put on hold, dropped or completed yourself keeps that status, and
   picking a status for a tracker in the app takes the series out of Hiatus. With tracking updates off, only a hiatus you
@@ -112,8 +113,8 @@ Log in to AniList in the app as usual. `--backup` fills the list from an app bac
 Mihon Bandit (`app.mihon.bandit`) is a separate app. Android installs Itadaki next to it, with an empty library. To
 move:
 
-1. In Mihon Bandit, write down the series you marked as on hiatus yourself. Then create a backup in More > Data and
-   storage, with sensitive settings included to stay logged in to trackers.
+1. In Mihon Bandit, write down the series you marked as on hiatus yourself, since its backups leave them out. Then
+   create a backup in More > Data and storage, with sensitive settings included to stay logged in to trackers.
 2. In Itadaki, pick the same storage folder, which keeps the downloads, and restore the backup.
 3. Install or trust your extensions again.
 4. Mark those series as on hiatus again. Until you do, their trackers go back to the status from before the hiatus.

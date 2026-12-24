@@ -45,6 +45,6 @@ class StatusPicks(
     }
 
     companion object {
-        fun key(manga: Manga): String = "${manga.source} ${manga.url}"
+        fun key(manga: Manga): String = seriesKey(manga)
     }
 }

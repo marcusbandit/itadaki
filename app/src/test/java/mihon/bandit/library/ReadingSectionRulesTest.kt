@@ -116,9 +116,9 @@ class ReadingSectionRulesTest {
         val records = ReadingSectionRules.reconcileHiatus(listOf(unstarted), emptyMap(), emptyMap(), now)
         val started = unstarted.copy(readCount = 1)
 
-        resolve(unstarted, hiatus = records[unstarted.id]) shouldBe ReadingSection.PlanToRead
-        records shouldBe mapOf(unstarted.id to HiatusRecord(now.toEpochMilliseconds(), fromReading = false))
-        resolve(started, hiatus = records[started.id]) shouldBe ReadingSection.Behind
+        resolve(unstarted, hiatus = records[key(unstarted)]) shouldBe ReadingSection.PlanToRead
+        records shouldBe mapOf(key(unstarted) to HiatusRecord(now.toEpochMilliseconds(), fromReading = false))
+        resolve(started, hiatus = records[key(started)]) shouldBe ReadingSection.Behind
     }
 
     @Test
@@ -133,7 +133,7 @@ class ReadingSectionRulesTest {
         val manga = libraryManga(total = 10, read = 10, status = MangaStatus.Ongoing, fetchedAt = now - 30.days)
 
         resolve(manga, hiatus = fromReading(now)) shouldBe ReadingSection.CaughtUp
-        ReadingSectionRules.reconcileHiatus(listOf(manga), emptyMap(), mapOf(manga.id to fromReading(now)), now)
+        ReadingSectionRules.reconcileHiatus(listOf(manga), emptyMap(), mapOf(key(manga) to fromReading(now)), now)
             .shouldBeEmpty()
     }
 
@@ -148,14 +148,18 @@ class ReadingSectionRulesTest {
         val result = ReadingSectionRules.reconcileHiatus(
             library = listOf(reading, known, onHoldOnTracker, ongoing),
             statedStatuses = mapOf(3L to ReadingStatus.OnHold),
-            records = mapOf(2L to fromReading(earlier), 4L to fromReading(earlier), 99L to fromReading(earlier)),
+            records = mapOf(
+                key(known) to fromReading(earlier),
+                key(ongoing) to fromReading(earlier),
+                "0 /gone" to fromReading(earlier),
+            ),
             now = now,
         )
 
         result shouldBe mapOf(
-            1L to fromReading(now),
-            2L to fromReading(earlier),
-            3L to HiatusRecord(now.toEpochMilliseconds(), fromReading = false),
+            key(reading) to fromReading(now),
+            key(known) to fromReading(earlier),
+            key(onHoldOnTracker) to HiatusRecord(now.toEpochMilliseconds(), fromReading = false),
         )
     }
 
@@ -165,9 +169,9 @@ class ReadingSectionRulesTest {
         val unstarted = libraryManga(id = 2, total = 10, read = 0, fetchedAt = now - 30.days)
         val records = ReadingSectionRules.markHiatus(listOf(reading, unstarted), emptyMap(), onHiatus = true, now)
 
-        resolve(reading, hiatus = records[reading.id]) shouldBe ReadingSection.Hiatus
-        resolve(unstarted, hiatus = records[unstarted.id]) shouldBe ReadingSection.Hiatus
-        resolve(reading, statedStatus = ReadingStatus.Dropped, hiatus = records[reading.id]) shouldBe
+        resolve(reading, hiatus = records[key(reading)]) shouldBe ReadingSection.Hiatus
+        resolve(unstarted, hiatus = records[key(unstarted)]) shouldBe ReadingSection.Hiatus
+        resolve(reading, statedStatus = ReadingStatus.Dropped, hiatus = records[key(reading)]) shouldBe
             ReadingSection.Hiatus
         ReadingSectionRules.reconcileHiatus(listOf(reading, unstarted), emptyMap(), records, now) shouldBe records
     }
@@ -178,7 +182,7 @@ class ReadingSectionRulesTest {
         val records = ReadingSectionRules.markHiatus(listOf(marked), emptyMap(), onHiatus = true, now)
         val withNewChapter = marked.copy(totalChapters = 11, chapterFetchedAt = now + 1.days)
 
-        resolve(withNewChapter, hiatus = records[marked.id]) shouldBe ReadingSection.Behind
+        resolve(withNewChapter, hiatus = records[key(marked)]) shouldBe ReadingSection.Behind
         ReadingSectionRules.reconcileHiatus(listOf(withNewChapter), emptyMap(), records, now + 1.days)
             .shouldBeEmpty()
     }
@@ -192,7 +196,7 @@ class ReadingSectionRulesTest {
 
         val reconciled = ReadingSectionRules.reconcileHiatus(listOf(withNewChapter), emptyMap(), records, later)
 
-        resolve(withNewChapter, hiatus = reconciled[marked.id]) shouldBe ReadingSection.Behind
+        resolve(withNewChapter, hiatus = reconciled[key(marked)]) shouldBe ReadingSection.Behind
         ReadingSectionRules.reconcileHiatus(listOf(withNewChapter), emptyMap(), reconciled, later + 1.days) shouldBe
             reconciled
     }
@@ -201,15 +205,43 @@ class ReadingSectionRulesTest {
     fun `removing a series from hiatus holds even while its source says on hiatus`() {
         val sourceOnHiatus = libraryManga(id = 1, total = 10, read = 10, status = MangaStatus.OnHiatus)
         val marked = libraryManga(id = 2, total = 10, read = 4)
-        val onHiatus = mapOf(1L to fromReading(now - 7.days)) +
+        val onHiatus = mapOf(key(sourceOnHiatus) to fromReading(now - 7.days)) +
             ReadingSectionRules.markHiatus(listOf(marked), emptyMap(), onHiatus = true, now)
 
         val removed = ReadingSectionRules.markHiatus(listOf(sourceOnHiatus, marked), onHiatus, onHiatus = false, now)
         val reconciled = ReadingSectionRules.reconcileHiatus(listOf(sourceOnHiatus, marked), emptyMap(), removed, now)
 
-        resolve(sourceOnHiatus, hiatus = reconciled[sourceOnHiatus.id]) shouldBe ReadingSection.CaughtUp
-        resolve(marked, hiatus = reconciled[marked.id]) shouldBe ReadingSection.Behind
-        reconciled.keys shouldBe setOf(sourceOnHiatus.id)
+        resolve(sourceOnHiatus, hiatus = reconciled[key(sourceOnHiatus)]) shouldBe ReadingSection.CaughtUp
+        resolve(marked, hiatus = reconciled[key(marked)]) shouldBe ReadingSection.Behind
+        reconciled.keys shouldBe setOf(key(sourceOnHiatus))
+    }
+
+    @Test
+    fun `records follow a series into a restore that gives it a new id`() {
+        val marked = libraryManga(id = 1, total = 10, read = 10, fetchedAt = now - 30.days)
+        val records = ReadingSectionRules.markHiatus(listOf(marked), emptyMap(), onHiatus = true, now)
+        val restored = marked.copy(manga = marked.manga.copy(id = 7))
+
+        resolve(restored, hiatus = records[key(restored)]) shouldBe ReadingSection.Hiatus
+        ReadingSectionRules.reconcileHiatus(listOf(restored), emptyMap(), records, now + 1.days) shouldBe records
+    }
+
+    @Test
+    fun `reconcile keeps the records of series a restore hasn't brought in yet`() {
+        val restored = libraryManga(id = 1, total = 10, read = 10, fetchedAt = now - 30.days)
+        val removed = libraryManga(id = 2, total = 10, read = 4)
+        val pending = libraryManga(id = 3, total = 10, read = 4)
+        val records = ReadingSectionRules.markHiatus(listOf(restored, removed, pending), emptyMap(), true, now)
+
+        val reconciled = ReadingSectionRules.reconcileHiatus(
+            library = listOf(restored),
+            statedStatuses = emptyMap(),
+            records = records,
+            now = now,
+            pendingKeys = setOf(key(pending)),
+        )
+
+        reconciled.keys shouldBe setOf(key(restored), key(pending))
     }
 
     private fun resolve(
@@ -227,6 +259,8 @@ class ReadingSectionRulesTest {
         ),
     )
 
+    private fun key(manga: LibraryManga) = seriesKey(manga.manga)
+
     private fun fromReading(since: Instant) = HiatusRecord(since.toEpochMilliseconds(), fromReading = true)
 
     private fun libraryManga(
@@ -237,7 +271,7 @@ class ReadingSectionRulesTest {
         fetchedAt: Instant? = null,
         categories: List<Long> = emptyList(),
     ) = LibraryManga(
-        manga = Manga.create().copy(id = id, status = status),
+        manga = Manga.create().copy(id = id, url = "/series/$id", status = status),
         categories = categories,
         totalChapters = total,
         readCount = read,
