@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -103,6 +104,7 @@ internal fun SeriesHeader(
     source: Source,
     sourceName: String,
     isStubSource: Boolean,
+    isLoaded: Boolean,
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -122,13 +124,23 @@ internal fun SeriesHeader(
                 SeriesTitle(title = manga.title, onSearch = { doSearch(it, true) })
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
                     ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-                        SeriesCreators(author = manga.author, artist = manga.artist, onSearch = { doSearch(it, true) })
-                        SeriesStatus(
-                            status = manga.status,
-                            sourceName = sourceName,
-                            isStubSource = isStubSource,
-                            onSourceClick = { doSearch(source.query(), false) },
-                        )
+                        // Until then they'd say unknown, and they keep their room so the title stays put
+                        Column(
+                            modifier = Modifier.alpha(if (isLoaded) 1f else 0f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            SeriesCreators(
+                                author = manga.author,
+                                artist = manga.artist,
+                                onSearch = { doSearch(it, true) },
+                            )
+                            SeriesStatus(
+                                status = manga.status,
+                                sourceName = sourceName,
+                                isStubSource = isStubSource,
+                                onSourceClick = { doSearch(source.query(), false) },
+                            )
+                        }
                     }
                 }
             }

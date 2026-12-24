@@ -407,6 +407,7 @@ private fun MangaScreenSmallImpl(
                             source = remember { state.source },
                             sourceName = state.sourceName,
                             isStubSource = remember { state.source is StubSource },
+                            isLoaded = isLoaded,
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
                         )
@@ -662,6 +663,7 @@ fun MangaScreenLargeImpl(
                             source = remember { state.source },
                             sourceName = state.sourceName,
                             isStubSource = remember { state.source is StubSource },
+                            isLoaded = isLoaded,
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
                         )
