@@ -61,7 +61,7 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
 - A card above the library's covers goes on with the series you last read, while it has something left to read. It
   scrolls away with the covers, and makes way for search results once you type.
 - Updates come in one card per day, with a series' new chapters in one row. The arrow lists them one by one. What you've
-  read folds into one row at the end of its day, unless a filter is on.
+  read folds into one row at the end of its day, unless a filter is on. History has the same cards.
 - On phones the tab bar floats over the page, as wide as the screen, and taps that just miss it do nothing.
 - A series' page opens at once with the cover and title you tapped, and the rest fills in as it loads. A screen that is
   leaving lets taps through to the one below, so you can open the next series right away.
