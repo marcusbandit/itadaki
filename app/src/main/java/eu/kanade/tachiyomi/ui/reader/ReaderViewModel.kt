@@ -604,14 +604,18 @@ class ReaderViewModel(
         // If chapter is completely read, no need to download it
         chapterToDownload = null
 
-        if (chapterToDelete == null || !chapterToDelete.chapter.read) return
+        if (chapterToDelete == null) return
+        // The chapter is read when any version is, and the one downloaded may be another than the one read
+        val versions = listOf(chapterToDelete.chapter) + chapterToDelete.otherVersions
+        if (versions.none { it.read }) return
 
         val markDuplicateAsRead = libraryPreferences.markDuplicateReadChapterAsRead.get()
             .contains(LibraryPreferences.MARK_DUPLICATE_CHAPTER_READ_EXISTING)
+        val versionIds = versions.mapTo(HashSet()) { it.id }
         val duplicateChapters = if (markDuplicateAsRead) {
             getUnfilteredChapterList()
                 .filter {
-                    it.id != chapterToDelete.chapter.id &&
+                    it.id !in versionIds &&
                         it.isRecognizedNumber &&
                         it.chapterNumber == chapterToDelete.chapter.chapterNumber
                 }
@@ -620,7 +624,8 @@ class ReaderViewModel(
         } else {
             emptyList()
         }
-        enqueueDeleteChapters(listOf(chapterToDelete.chapter) + duplicateChapters)
+        // As read, since the chapter is: series in categories kept from deletion on read still lose unread ones
+        enqueueDeleteChapters(versions.map { it.copy(read = true) } + duplicateChapters)
     }
 
     /**
