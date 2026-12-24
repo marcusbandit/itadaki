@@ -10,29 +10,33 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 
-// In widths of the screen
+// In widths of the window
 private const val AWAY = 2
 
 /**
  * Keeps pointer input from entries animating out, so a repeated tap can't act on a screen that already left. New
- * touches go to the screen below instead, which can be used before the leaving one is gone.
+ * touches go to the screen below instead, which can be used before the leaving one is gone. That includes its back arrow:
+ * two taps go back twice, like two back gestures.
  */
 @Composable
 internal fun <T : Any> rememberLeavingEntryInputNavEntryDecorator(): NavEntryDecorator<T> {
     return remember {
         NavEntryDecorator { entry ->
             val leaving = LocalNavAnimatedContentScope.current.transition.targetState == EnterExitState.PostExit
+            // The window's width, as an entry can be one narrow pane of it
+            val away = LocalWindowInfo.current.containerSize.width.toFloat() * AWAY
             Box(
                 modifier = Modifier
                     // Drawn where it was but laid out off the screen, as a screen in reach would take the touch
                     // even if it didn't use it
                     .drawWithContent {
-                        translate(left = if (leaving) -size.width * AWAY else 0f) { this@drawWithContent.drawContent() }
+                        translate(left = if (leaving) -away else 0f) { this@drawWithContent.drawContent() }
                     }
-                    .graphicsLayer { translationX = if (leaving) size.width * AWAY else 0f }
+                    .graphicsLayer { translationX = if (leaving) away else 0f }
                     // Touches that began before it left still reach it
                     .pointerInput(leaving) {
                         if (!leaving) return@pointerInput
