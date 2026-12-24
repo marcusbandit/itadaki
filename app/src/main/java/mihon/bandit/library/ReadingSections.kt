@@ -21,13 +21,17 @@ import kotlinx.coroutines.launch
 import mihon.bandit.hidden.HiddenManga
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.core.common.preference.Preference
+import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.track.interactor.GetTracksPerManga
 import tachiyomi.domain.track.model.Track
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** Places library entries in [ReadingSection]s and keeps the hiatus record in step with the library. */
 @Inject
@@ -44,8 +48,14 @@ class ReadingSections(
     private val hiddenManga: HiddenManga,
     private val statusPicks: StatusPicks,
     private val layoutStore: LibraryLayoutStore,
+    private val getChaptersByMangaId: GetChaptersByMangaId,
+    preferenceStore: PreferenceStore,
     @AppCoroutineScope private val appScope: CoroutineScope,
 ) {
+
+    private val countedOnceSinceMillis = preferenceStore.getLong(
+        Preference.appStateKey("bandit_chapters_counted_once_since"),
+    )
 
     data class Inputs(
         val stated: StatedStatuses = StatedStatuses(),
@@ -93,6 +103,7 @@ class ReadingSections(
      * while in Hiatus, and completed once it's finished and read to the end.
      */
     suspend fun reconcile() {
+        val countedOnceSince = chaptersCountedOnceSince()
         val library = getLibraryManga.await()
         val stated = currentInputs().stated
         val statedStatuses = library
@@ -111,7 +122,7 @@ class ReadingSections(
         if (trackPreferences.autoUpdateTrack.get()) {
             // The sync may have taken minutes, so what was loaded before it no longer holds
             val shown = getLibraryManga.await().filterNot { hiddenManga.isHidden(it.manga) }
-            completeOnTrackers(shown, getTracksPerManga.await())
+            completeOnTrackers(shown, getTracksPerManga.await(), countedOnceSince)
         }
     }
 
@@ -299,21 +310,48 @@ class ReadingSections(
         )
     }
 
-    private suspend fun completeOnTrackers(library: List<LibraryManga>, tracksPerManga: Map<Long, List<Track>>) {
+    private suspend fun completeOnTrackers(
+        library: List<LibraryManga>,
+        tracksPerManga: Map<Long, List<Track>>,
+        countedOnceSince: Instant,
+    ) {
         val now = Clock.System.now().toEpochMilliseconds()
         library.forEach { manga ->
-            tracksPerManga[manga.id].orEmpty().forEach { track ->
+            val behind = tracksPerManga[manga.id].orEmpty().mapNotNull { track ->
                 val tracker = trackerManager.get(track.trackerId)
                     ?.takeIf { it.isLoggedIn && it !is EnhancedTracker }
-                    ?: return@forEach
+                    ?: return@mapNotNull null
                 val trackerStatus = TrackerStatusNames.statusFor(tracker.getStatus(track.status))
-                if (!ReadingSectionRules.isAheadOfTracker(manga, trackerStatus)) return@forEach
+                if (ReadingSectionRules.isAheadOfTracker(manga, trackerStatus)) track to tracker else null
+            }
+            if (behind.isEmpty() || !wasReadToTheEnd(manga, countedOnceSince)) return@forEach
 
+            behind.forEach { (track, tracker) ->
                 val dbTrack = track.toDbTrack()
                 if (dbTrack.finished_reading_date == 0L) dbTrack.finished_reading_date = now
                 tracker.setRemoteStatus(dbTrack, tracker.getCompletionStatus())
             }
         }
+    }
+
+    /**
+     * Whether [manga], read to the end as the library counts it, got there by reading: it was read since each chapter
+     * counted once, however many versions it has, or every version is read, as the count before asked. Without this
+     * the update alone would complete series on their trackers, and raise their progress to the end.
+     */
+    private suspend fun wasReadToTheEnd(manga: LibraryManga, countedOnceSince: Instant): Boolean {
+        val lastRead = manga.lastRead
+        if (lastRead != null && lastRead > countedOnceSince) return true
+        return getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true).all { it.read }
+    }
+
+    /** When this app first counted each chapter once, which it remembers from the first time it's asked. */
+    private fun chaptersCountedOnceSince(): Instant {
+        val savedMillis = countedOnceSinceMillis.get()
+        if (savedMillis != 0L) return Instant.fromEpochMilliseconds(savedMillis)
+        val now = Clock.System.now()
+        countedOnceSinceMillis.set(now.toEpochMilliseconds())
+        return now
     }
 
     /**
