@@ -1,5 +1,6 @@
 package mihon.bandit.library
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -226,7 +227,9 @@ private fun LibraryTabsContent(
                     category = category,
                     onRename = onClickRename,
                     onDelete = onClickDelete,
-                    modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium),
+                    modifier = Modifier
+                        .animateItem()
+                        .padding(horizontal = MaterialTheme.padding.medium),
                 )
             }
         }
@@ -241,10 +244,12 @@ private fun ReorderableCollectionItemScope.LibraryTabItem(
     onRename: (Category) -> Unit,
     onDelete: (Category) -> Unit,
 ) {
+    val ownCategory = tab.categories.singleOrNull()?.takeIf { it.id > 0L }
     ElevatedCard {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (ownCategory != null) Modifier.clickable { onRename(ownCategory) } else Modifier)
                 .padding(vertical = MaterialTheme.padding.small)
                 .padding(
                     start = MaterialTheme.padding.small,
@@ -277,9 +282,7 @@ private fun ReorderableCollectionItemScope.LibraryTabItem(
                     )
                 }
             }
-            tab.categories.singleOrNull()?.takeIf { it.id > 0L }?.let { category ->
-                CategoryButtons(category, onRename, onDelete)
-            }
+            ownCategory?.let { CategoryButtons(it, onRename, onDelete) }
         }
     }
 }
@@ -296,6 +299,7 @@ private fun StatusCategoryItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .clickable { onRename(category) }
                 .padding(vertical = MaterialTheme.padding.small)
                 .padding(
                     start = MaterialTheme.padding.small,
