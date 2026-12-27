@@ -670,7 +670,7 @@ class LibraryViewModel(
         selection.update { setOf() }
     }
 
-    /** The entries in On hold > Hiatus, including ones the search or filters hide. */
+    /** The entries in On hold > Hiatus or marked for it, including ones the search or filters hide. */
     val hiatusIds: StateFlow<Set</* Manga */ Long>> = readingSections.subscribeHiatusIds()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), emptySet())
 

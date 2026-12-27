@@ -9,12 +9,18 @@ import kotlin.time.Instant
  * What the library knows about an entry's hiatus.
  *
  * @property sinceMillis when the hiatus began: first seen from the source, or marked by the reader.
- * @property fromReading whether the entry was in Reading when its source went on hiatus. Only those move to On hold >
- *  Hiatus; one that was in Plan to read or anywhere else stays where it is, even once the reader starts it.
- * @property manual whether the reader marked it, whatever the source says. It stays in Hiatus until a chapter arrives.
+ * @property fromReading only false in records of earlier versions, for an entry that wasn't in Reading when its hiatus
+ *  began, or that the reader took out of Hiatus. [ReadingSectionRules.reconcileHiatus] tells the two apart.
+ * @property manual whether the reader marked it, whatever the source says. The mark lasts until a chapter arrives.
+ * @property keptOut whether the reader took it out of Hiatus, which holds until the source status changes.
  */
 @Serializable
-data class HiatusRecord(val sinceMillis: Long, val fromReading: Boolean, val manual: Boolean = false) {
+data class HiatusRecord(
+    val sinceMillis: Long,
+    val fromReading: Boolean = true,
+    val manual: Boolean = false,
+    val keptOut: Boolean = false,
+) {
     val since: Instant get() = Instant.fromEpochMilliseconds(sinceMillis)
 }
 
@@ -69,16 +75,20 @@ object ReadingSectionRules {
     }
 
     /**
+     * The section of [manga]. A series in Reading only goes to Hiatus once it's caught up, as until then there is
+     * still something to read.
+     *
      * @param statedStatus the status of a linked tracker or the reader's own category, used as [status] describes.
      * @param hiatus the entry's hiatus record, or null if none has been made yet.
      */
     fun resolve(manga: LibraryManga, statedStatus: ReadingStatus?, hiatus: HiatusRecord?): ReadingSection {
-        if (hiatus?.manual == true && !hasChapterSince(manga, hiatus)) return ReadingSection.Hiatus
-        return when (status(manga, statedStatus)) {
+        val status = status(manga, statedStatus)
+        val isBehind = status == ReadingStatus.Reading && !isCaughtUp(manga)
+        if (isMarked(manga, hiatus) && !isBehind) return ReadingSection.Hiatus
+        return when (status) {
             ReadingStatus.Reading -> when {
+                isBehind -> ReadingSection.Behind
                 isPausedForHiatus(manga, hiatus) -> ReadingSection.Hiatus
-                // One added from a list of its source has no chapters until it's first opened or updated
-                manga.unreadCount > 0L || manga.totalChapters == 0L -> ReadingSection.Behind
                 else -> ReadingSection.CaughtUp
             }
             ReadingStatus.PlanToRead -> ReadingSection.PlanToRead
@@ -92,7 +102,8 @@ object ReadingSectionRules {
      * Returns the hiatus records for [library], by [seriesKey]. An entry whose source is ON_HIATUS gets a record the
      * first time it is seen, keeps it while the source says so, and loses it once the source status changes, which
      * moves it back. A record the reader made is kept until a chapter arrives, and then gives way to what the source
-     * says.
+     * says. One of an earlier version that kept its entry out of Hiatus only goes on doing so for an entry caught up in
+     * Reading, as any other one now stays out by itself until then.
      *
      * Records of series outside [library] are kept as they are. They place nothing, and the series may be on its way
      * in, as during a restore, which brings the records before the series.
@@ -109,15 +120,15 @@ object ReadingSectionRules {
                 val record = records[key]
                 val sourceOnHiatus = manga.manga.status == MangaStatus.OnHiatus
                 val reconciled = when {
-                    record?.manual == true && !hasChapterSince(manga, record) -> record
-                    // The chapter that ended the reader's hiatus also counts against the source's, so it stays out
-                    record?.manual == true && sourceOnHiatus -> record.copy(fromReading = true, manual = false)
+                    isMarked(manga, record) -> record
                     !sourceOnHiatus -> null
-                    record != null && !record.manual -> record
-                    else -> {
-                        val status = status(manga, statedStatuses[manga.id])
-                        HiatusRecord(now.toEpochMilliseconds(), fromReading = status == ReadingStatus.Reading)
+                    record == null -> HiatusRecord(now.toEpochMilliseconds())
+                    record.manual -> record.copy(manual = false)
+                    !record.fromReading -> {
+                        val isReading = status(manga, statedStatuses[manga.id]) == ReadingStatus.Reading
+                        record.copy(fromReading = true, keptOut = isReading && isCaughtUp(manga))
                     }
+                    else -> record
                 }
                 reconciled?.let { key to it }
             }
@@ -127,8 +138,8 @@ object ReadingSectionRules {
     }
 
     /**
-     * Returns [records] with [library] marked as on hiatus by the reader, or taken out of it. An entry taken out while
-     * its source still says ON_HIATUS keeps a record that holds it out, or the next reconcile would put it back.
+     * Returns [records] with [library] marked as on hiatus by the reader, or taken out of it. A caught up entry taken
+     * out while its source still says ON_HIATUS keeps a record that holds it out, or it would go straight back.
      */
     fun markHiatus(
         library: List<LibraryManga>,
@@ -141,23 +152,27 @@ object ReadingSectionRules {
             library.forEach { manga ->
                 val key = seriesKey(manga.manga)
                 when {
-                    onHiatus -> put(key, HiatusRecord(nowMillis, fromReading = true, manual = true))
-                    manga.manga.status == MangaStatus.OnHiatus -> put(key, HiatusRecord(nowMillis, fromReading = false))
+                    onHiatus -> put(key, HiatusRecord(nowMillis, manual = true))
+                    manga.manga.status == MangaStatus.OnHiatus && isCaughtUp(manga) ->
+                        put(key, HiatusRecord(nowMillis, keptOut = true))
                     else -> remove(key)
                 }
             }
         }
     }
 
-    /**
-     * An entry in Reading pauses while its source is on hiatus, until a chapter arrives after the hiatus began. Without
-     * a record yet, the hiatus is taken to have begun while it was being read.
-     */
+    /** Whether the reader marked [manga] as on hiatus and no chapter has arrived since. */
+    fun isMarked(manga: LibraryManga, hiatus: HiatusRecord?): Boolean {
+        return hiatus?.manual == true && !hasChapterSince(manga, hiatus)
+    }
+
+    /** One added from a list of its source isn't, as it has no chapters until it's first opened or updated. */
+    private fun isCaughtUp(manga: LibraryManga): Boolean = manga.totalChapters > 0L && manga.unreadCount == 0L
+
+    /** Whether [manga], caught up in Reading, waits for its source to end a hiatus. */
     private fun isPausedForHiatus(manga: LibraryManga, hiatus: HiatusRecord?): Boolean {
-        if (manga.manga.status != MangaStatus.OnHiatus) return false
-        if (hiatus == null) return true
-        if (!hiatus.fromReading) return false
-        return !hasChapterSince(manga, hiatus)
+        val isHeldOut = hiatus != null && (hiatus.keptOut || !hiatus.fromReading)
+        return manga.manga.status == MangaStatus.OnHiatus && !isHeldOut
     }
 
     private fun hasChapterSince(manga: LibraryManga, hiatus: HiatusRecord): Boolean {

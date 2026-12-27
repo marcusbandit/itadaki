@@ -12,12 +12,14 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
   Hold, and read progress otherwise. Those categories get no tab of their own. A finished series read to the end is
   Completed even while a tracker says reading, and the app sets those trackers to completed when tracking updates are
   on.
-- A series in Reading whose source goes on hiatus moves to On hold > Hiatus, and moves back when the source status
-  changes again or a new chapter arrives. A series in Plan to read stays there.
+- A series in Reading whose source is on hiatus moves to On hold > Hiatus once you're caught up. Until then it stays in
+  Behind, and it moves back when the source status changes again or a new chapter arrives. A series in Plan to read
+  stays there until you start it.
 - Mark as on hiatus, in a series' ⋮ menu or in the library's ⋮ after long-pressing covers, puts it in Hiatus
-  whatever the source says. It leaves when a new chapter arrives. While it is there, its page says On hiatus in the
-  status line. Every library update checks Hiatus entries, whatever the restrictions and category settings say.
-  Backups keep which series are in Hiatus and which have left it.
+  whatever the source says, or once you're caught up if you're reading it. That ends when a new chapter arrives. Until
+  then its page says On hiatus in the status line. Remove from hiatus keeps a series you're caught up with out until its
+  source status changes. Every library update checks Hiatus entries, whatever the restrictions and category settings
+  say. Backups keep which series are in Hiatus and which have left it.
 - A series in Hiatus goes on hold on its trackers, from Reading or Plan to read, and gets its earlier status there back
   when it leaves, or leaves the library. A series you put on hold, dropped or completed yourself keeps that status, and
   picking a status for a tracker in the app takes the series out of Hiatus. With tracking updates off, only a hiatus you
