@@ -2,6 +2,10 @@ name: Fork build
 
 on:
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - .github/assets/**
+      - .github/ISSUE_TEMPLATE/**
   workflow_dispatch:
 
 concurrency:

@@ -5,6 +5,10 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - '**.md'
+      - .github/assets/**
+      - .github/ISSUE_TEMPLATE/**
   workflow_dispatch:
     inputs:
       force_release:
