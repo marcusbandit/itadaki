@@ -17,11 +17,14 @@ with or endorsed by the Mihon project.
   or read progress as fallbacks.
 - Releases of the same chapter by different scanlators merge into one row and count once in badges, updates,
   notifications and trackers, and the reader stays with the same scanlator when it can.
-- Series on hiatus move out of Reading into Hiatus, go on hold on your trackers and still get library updates. They
-  return when a new chapter arrives, and you can mark a series on hiatus by hand too.
-- Incognito mode adds a Hidden section that stays out of sight in normal mode and saves progress without history or
-  tracker updates. You can restrict extensions to incognito mode too.
-- Adding a series asks for a reading status first and links an exact title match on your logged-in trackers.
+- Series on hiatus move out of Reading into Hiatus and still get library updates. They return when a new chapter arrives
+  or the source status changes, and you can mark a series on hiatus by hand too. With tracking updates on, they also go
+  on hold on your trackers.
+- Incognito mode adds a Hidden section. Outside incognito mode its series are missing from the library, search, Updates
+  and History, and reading them saves progress without history or tracker updates. You can restrict extensions to
+  incognito mode too.
+- Adding a series asks for a reading status first, unless you have set a default category. If one result on your
+  logged-in trackers has the exact title, the series is linked to it.
 - Press and hold the library update button to pick which sections and categories to check, whatever the update
   restrictions say. Caught up and Hiatus are picked by default.
 - Global search lists sources with matches first, marks ones still searching and puts Retry on failed ones.
