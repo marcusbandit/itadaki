@@ -51,7 +51,7 @@ import mihon.feature.support.SupportUsScreen
 import mihon.feature.upcoming.UpcomingScreen
 
 fun EntryProviderScope<NavKey>.appEntries() {
-    entry<HomeRoute> {
+    entry<HomeRoute>(metadata = SeriesPanesScene::list) {
         HomeScreen()
     }
     entry<DeepLinkRoute> { route ->
@@ -67,7 +67,7 @@ fun EntryProviderScope<NavKey>.appEntries() {
     entry<MangaNotesRoute> { route ->
         MangaNotesScreen(route.mangaId)
     }
-    entry<MangaRoute> { route ->
+    entry<MangaRoute>(metadata = SeriesPanesScene::series) { route ->
         LocalAssistContentManager.current.Provide(route) {
             MangaMenu(route.mangaId) { MangaScreen(route.mangaId, route.fromSource) }
         }
@@ -82,7 +82,7 @@ fun EntryProviderScope<NavKey>.appEntries() {
         )
     }
 
-    entry<GlobalSearchRoute> { route ->
+    entry<GlobalSearchRoute>(metadata = SeriesPanesScene::list) { route ->
         PageStyle { GlobalSearchScreen(route.searchQuery, route.extensionFilter) }
     }
 
@@ -90,7 +90,7 @@ fun EntryProviderScope<NavKey>.appEntries() {
         UpcomingScreen()
     }
 
-    entry<BrowseSourceRoute> { route ->
+    entry<BrowseSourceRoute>(metadata = SeriesPanesScene::list) { route ->
         LocalAssistContentManager.current.Provide(route) {
             PageStyle { BrowseSourceScreen(route.sourceId, route.listingQuery) }
         }

@@ -4,19 +4,9 @@ import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Badge
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
-import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -28,8 +18,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
@@ -49,14 +37,19 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
+import mihon.bandit.library.RecentSeriesCovers
 import mihon.bandit.ui.FloatingTabBarItem
 import mihon.bandit.ui.FloatingTabBarLayout
 import mihon.bandit.ui.MainTabStyle
+import mihon.bandit.ui.SideTabBarItem
+import mihon.bandit.ui.SideTabBarLayout
 import mihon.core.navigation.DownloadQueueRoute
+import mihon.core.navigation.LocalListPane
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.Navigator
 import mihon.core.navigation.NavigatorDisplay
+import mihon.core.navigation.TabSceneStrategy
 import mihon.core.navigation.predictiveBackPop
 import mihon.core.navigation.rememberNavigator
 import mihon.core.navigation.rememberPredictiveBackNavEntryDecorator
@@ -145,82 +138,65 @@ fun HomeScreen() {
     val navigator = LocalNavigator.current
     val resultEventBus = LocalResultEventBus.current
     val tabletUi = isTabletUi()
-    val navigationSuiteType = if (tabletUi) {
-        NavigationSuiteType.NavigationRail
-    } else {
-        NavigationSuiteType.None
-    }
-    val navigationSuiteState = rememberNavigationSuiteScaffoldState()
-    LaunchedEffect(navigationSuiteState, tabletUi) {
-        if (tabletUi) navigationSuiteState.show()
-    }
 
     var isFloatingBarVisible by remember { mutableStateOf(true) }
-    ResultEffect<ShowBottomNavEvent> {
-        if (tabletUi || it.visible) {
-            navigationSuiteState.show()
-        } else {
-            navigationSuiteState.hide()
-        }
-        isFloatingBarVisible = it.visible
-    }
+    ResultEffect<ShowBottomNavEvent> { isFloatingBarVisible = it.visible }
 
-    NavigationSuiteScaffold(
-        navigationSuiteType = navigationSuiteType,
-        state = navigationSuiteState,
-        navigationSuiteColors = NavigationSuiteDefaults.colors(
-            navigationRailContainerColor = MaterialTheme.colorScheme
-                .surfaceColorAtElevation(3.dp),
-        ),
-        navigationItemVerticalArrangement = Arrangement.Center,
-        navigationItems = {
-            TABS.fastForEach { NavigationSuiteItem(it, tabNavigator, navigationSuiteType) }
-        },
-    ) {
-        val tabStateHolder = rememberSaveableStateHolder()
-        FloatingTabBarLayout(
-            hasBar = !tabletUi,
-            isBarVisible = !tabletUi && isFloatingBarVisible,
-            bar = { TABS.fastForEach { FloatingTabBarItem(it, tabNavigator) } },
-        ) {
-            MainTabStyle {
-                NavigatorDisplay(
-                    navigator = tabNavigator,
-                    entryDecorators = listOf(
-                        remember(tabStateHolder) {
-                            NavEntryDecorator { entry ->
-                                tabStateHolder.SaveableStateProvider(entry.contentKey) { entry.Content() }
-                            }
-                        },
-                        rememberPredictiveBackNavEntryDecorator(tabNavigator),
-                    ),
-                    transitionSpec = { spec },
-                    popTransitionSpec = { spec },
-                    predictivePopTransitionSpec = { predictiveBackPop() },
-                    entryProvider = entryProvider {
-                        entry<TopLevelRoute.Library> {
-                            LibraryTab()
-                        }
-
-                        entry<TopLevelRoute.Updates> {
-                            UpdatesTab()
-                        }
-
-                        entry<TopLevelRoute.History> {
-                            HistoryTab()
-                        }
-
-                        entry<TopLevelRoute.Browse> {
-                            BrowseTab()
-                        }
-
-                        entry<TopLevelRoute.More> {
-                            MoreTab()
+    val tabStateHolder = rememberSaveableStateHolder()
+    val isSeriesOpen = LocalListPane.current?.isSeriesOpen == true
+    val tabSceneStrategy = remember(isSeriesOpen) { TabSceneStrategy(canGoBack = !isSeriesOpen) }
+    val tabs = @Composable {
+        MainTabStyle {
+            NavigatorDisplay(
+                navigator = tabNavigator,
+                entryDecorators = listOf(
+                    remember(tabStateHolder) {
+                        NavEntryDecorator { entry ->
+                            tabStateHolder.SaveableStateProvider(entry.contentKey) { entry.Content() }
                         }
                     },
-                )
-            }
+                    rememberPredictiveBackNavEntryDecorator(tabNavigator),
+                ),
+                sceneStrategies = listOf(tabSceneStrategy),
+                transitionSpec = { spec },
+                popTransitionSpec = { spec },
+                predictivePopTransitionSpec = { predictiveBackPop() },
+                entryProvider = entryProvider {
+                    entry<TopLevelRoute.Library> {
+                        LibraryTab()
+                    }
+
+                    entry<TopLevelRoute.Updates> {
+                        UpdatesTab()
+                    }
+
+                    entry<TopLevelRoute.History> {
+                        HistoryTab()
+                    }
+
+                    entry<TopLevelRoute.Browse> {
+                        BrowseTab()
+                    }
+
+                    entry<TopLevelRoute.More> {
+                        MoreTab()
+                    }
+                },
+            )
         }
+    }
+    if (tabletUi) {
+        SideTabBarLayout(
+            bar = { TABS.fastForEach { SideTabBarItem(it, tabNavigator) } },
+            top = { RecentSeriesCovers() },
+            content = tabs,
+        )
+    } else {
+        FloatingTabBarLayout(
+            isBarVisible = isFloatingBarVisible,
+            bar = { TABS.fastForEach { FloatingTabBarItem(it, tabNavigator) } },
+            content = tabs,
+        )
     }
 
     ResultEffect<TabEvent> {
@@ -282,33 +258,16 @@ private fun rememberTabClick(tab: TopLevelRoute, tabNavigator: Navigator): () ->
 }
 
 @Composable
-private fun NavigationSuiteItem(
-    tab: TopLevelRoute,
-    tabNavigator: Navigator,
-    navigationSuiteType: NavigationSuiteType,
-) {
+private fun SideTabBarItem(tab: TopLevelRoute, tabNavigator: Navigator) {
     val selected = tabNavigator.current == tab
     val options = tab.options(selected)
 
-    NavigationSuiteItem(
-        navigationSuiteType = navigationSuiteType,
+    SideTabBarItem(
         selected = selected,
-        onClick = rememberTabClick(tab, tabNavigator),
-        icon = {
-            Icon(
-                painter = options.icon,
-                contentDescription = options.title,
-            )
-        },
-        label = {
-            Text(
-                text = options.title,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
+        title = options.title,
+        icon = options.icon,
         badge = tabBadge(tab),
+        onClick = rememberTabClick(tab, tabNavigator),
     )
 }
 

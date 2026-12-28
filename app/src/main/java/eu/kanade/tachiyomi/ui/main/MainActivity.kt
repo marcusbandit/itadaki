@@ -107,6 +107,7 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.app.di.AppGraph
 import mihon.app.di.appGraph
+import mihon.bandit.library.rememberRestingSeries
 import mihon.bandit.ui.CoverPreviewLayout
 import mihon.core.metro.metroGraph
 import mihon.core.migration.Migrator
@@ -131,6 +132,7 @@ import mihon.core.navigation.predictiveBackPop
 import mihon.core.navigation.rememberNavigator
 import mihon.core.navigation.rememberOverlaySheetSceneStrategy
 import mihon.core.navigation.rememberPredictiveBackNavEntryDecorator
+import mihon.core.navigation.rememberSeriesPanesSceneStrategy
 import mihon.core.navigation.rememberTwoPaneSettingsSceneStrategy
 import mihon.data.cache.ChapterCache
 import mihon.domain.database.repository.DatabaseRepository
@@ -258,6 +260,8 @@ class MainActivity : BaseActivity() {
 
             val navigator = rememberNavigator(HomeRoute)
             val twoPaneStrategy = rememberTwoPaneSettingsSceneStrategy<NavKey>()
+            val restingSeries = rememberRestingSeries(navigator)
+            val seriesPanesStrategy = rememberSeriesPanesSceneStrategy(navigator, restingSeries.isKnown)
             val overlaySheetSceneStrategy = rememberOverlaySheetSceneStrategy<NavKey>()
             val resultEventBus = rememberResultEventBus()
             val resultEventBusNavEntryDecorator = rememberResultEventBusNavEntryDecorator<NavKey>(
@@ -305,7 +309,12 @@ class MainActivity : BaseActivity() {
                         CoverPreviewLayout {
                             NavigatorDisplay(
                                 navigator = navigator,
-                                sceneStrategies = listOf(twoPaneStrategy, overlaySheetSceneStrategy),
+                                sceneStrategies = listOf(
+                                    seriesPanesStrategy,
+                                    twoPaneStrategy,
+                                    overlaySheetSceneStrategy,
+                                ),
+                                restingSeries = restingSeries.route,
                                 transitionSpec = {
                                     materialSharedAxisX(forward = true, slideDistance = slideDistance)
                                 },

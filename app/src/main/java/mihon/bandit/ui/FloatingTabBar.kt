@@ -54,14 +54,13 @@ private val BarInsets = WindowInsets(bottom = BarHeight + BarMargin + BarMargin)
 /** Lays [bar] over the bottom of [content], whose scaffolds keep room for it even while it isn't visible. */
 @Composable
 internal fun FloatingTabBarLayout(
-    hasBar: Boolean,
     isBarVisible: Boolean,
     bar: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
     Box {
         CompositionLocalProvider(
-            LocalFloatingBarInsets provides if (hasBar) BarInsets else WindowInsets(),
+            LocalFloatingBarInsets provides BarInsets,
             content = content,
         )
         AnimatedVisibility(

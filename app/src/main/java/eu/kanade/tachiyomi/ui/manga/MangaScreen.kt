@@ -49,6 +49,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.bandit.library.ChangeCategoryDialog
+import mihon.bandit.series.searchList
 import mihon.bandit.series.seriesPreviewState
 import mihon.core.navigation.BrowseSourceRoute
 import mihon.core.navigation.CategoryRoute
@@ -56,6 +57,7 @@ import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.HomeRoute
 import mihon.core.navigation.LocalAssistUrl
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.LocalSeriesPane
 import mihon.core.navigation.MangaNotesRoute
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.MigrationConfigRoute
@@ -81,6 +83,7 @@ fun MangaScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val isTabletUi = isTabletUi()
+    val seriesPane = LocalSeriesPane.current
     val viewModel =
         assistedMetroViewModel<MangaViewModel, MangaViewModel.Factory> {
             create(mangaId = mangaId, isFromSource = fromSource)
@@ -112,7 +115,7 @@ fun MangaScreen(
         isLoaded = state is MangaViewModel.State.Success,
         snackbarHostState = viewModel.snackbarHostState,
         nextUpdate = successState.manga.expectedNextUpdate,
-        isTabletUi = isTabletUi(),
+        isTabletUi = isTabletUi && seriesPane?.isNarrow != true,
         chapterSwipeStartAction = viewModel.chapterSwipeStartAction,
         chapterSwipeEndAction = viewModel.chapterSwipeEndAction,
         navigateUp = navigator::pop,
@@ -154,11 +157,23 @@ fun MangaScreen(
                 )
             }
         },
-        onTagSearch = { performGenreSearch(navigator, resultEventBus, it, viewModel.source!!) },
+        onTagSearch = {
+            if (seriesPane != null) {
+                seriesPane.searchList(navigator, resultEventBus, it, viewModel.source!!, isGenre = true)
+            } else {
+                performGenreSearch(navigator, resultEventBus, it, viewModel.source!!)
+            }
+        },
         onFilterButtonClicked = viewModel::showSettingsDialog,
         onRefresh = viewModel::fetchAllFromSource,
         onContinueReading = { continueReading(context, viewModel.getNextUnreadChapter()) },
-        onSearch = { query, global -> performSearch(navigator, resultEventBus, query, global) },
+        onSearch = { query, global ->
+            if (seriesPane != null && !global) {
+                seriesPane.searchList(navigator, resultEventBus, query, viewModel.source!!, isGenre = false)
+            } else {
+                performSearch(navigator, resultEventBus, query, global)
+            }
+        },
         onCoverClicked = viewModel::showCoverDialog,
         onShareClicked = { shareManga(context, viewModel.manga, viewModel.source) }.takeIf { isHttpSource },
         onDownloadActionClicked = viewModel::runDownloadAction.takeIf { !successState.source.isLocalOrStub() },
