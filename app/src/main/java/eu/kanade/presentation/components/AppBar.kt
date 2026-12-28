@@ -418,11 +418,14 @@ fun SearchToolbar(
             key("search") {
                 // Beside the page it stays during a search, so the buttons below it don't move up
                 if (searchEnabled && (searchQuery == null || hasSideActions)) {
+                    val searchLabel = stringResource(
+                        if (searchQuery == null) MR.strings.action_search else MR.strings.action_close,
+                    )
                     TooltipBox(
                         positionProvider = rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
                         tooltip = {
                             PlainTooltip {
-                                Text(stringResource(MR.strings.action_search))
+                                Text(searchLabel)
                             }
                         },
                         state = rememberTooltipState(),
@@ -434,7 +437,7 @@ fun SearchToolbar(
                         ) {
                             Icon(
                                 MaterialSymbols.Rounded.Search,
-                                contentDescription = stringResource(MR.strings.action_search),
+                                contentDescription = searchLabel,
                                 tint = if (searchQuery == null) {
                                     LocalContentColor.current
                                 } else {
