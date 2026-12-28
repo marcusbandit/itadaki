@@ -5,6 +5,7 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -18,8 +19,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -96,9 +95,15 @@ private fun SectionChips(
     onPageClick: (Int) -> Unit,
 ) {
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = currentGroupIndex)
-    LaunchedEffect(currentGroupIndex) {
+    LaunchedEffect(currentPage) {
         // Leaves the end of the chip before it in view, so it's clear there is one
         listState.animateScrollToItem(currentGroupIndex, scrollOffset = -listState.layoutInfo.viewportSize.width / 6)
+        val isFirstPage = currentPage == groups.getOrNull(currentGroupIndex)?.pages?.first()
+        val openItem = listState.layoutInfo.visibleItemsInfo.find { it.index == currentGroupIndex }
+        if (!isFirstPage && openItem != null) {
+            val hiddenWidth = openItem.offset + openItem.size - listState.layoutInfo.viewportEndOffset
+            if (hiddenWidth > 0) listState.animateScrollBy(hiddenWidth.toFloat())
+        }
     }
     LazyRow(
         state = listState,
@@ -109,29 +114,34 @@ private fun SectionChips(
             val isSelected = index == currentGroupIndex
             val isOpen = isSelected && hasInlineSubsections && group.pages.size > 1
             val counts = group.pages.map { getItemCountForCategory(categories[it]) }
-            val firstName = categories[group.pages.first()].visualName
+            val firstPage = group.pages.first()
+            val firstName = categories[firstPage].visualName
             val name = group.status?.let { stringResource(it.label) } ?: firstName
-            // On hold has a subsection of the same name, which then stands for both
-            val hasOwnChip = !isOpen || name != firstName
+            // On hold has a subsection of the same name, so while open its chip stands for that one
+            val hasSameNameSubsection = group.pages.size > 1 && name == firstName
+            val isFirstSubsection = isOpen && hasSameNameSubsection
             val shape = MaterialTheme.shapes.medium
             Row {
-                if (hasOwnChip) {
-                    TabChip(
-                        selected = isSelected,
-                        onClick = { onPageClick(group.pages.first()) },
-                        label = {
-                            CountedLabel(
-                                text = name,
-                                count = if (counts.any { it == null }) null else counts.sumOf { it ?: 0 },
-                            )
-                        },
-                        shape = if (isOpen) {
-                            shape.copy(topEnd = ConnectedCorner, bottomEnd = ConnectedCorner)
-                        } else {
-                            shape
-                        },
-                    )
-                }
+                TabChip(
+                    selected = if (isFirstSubsection) currentPage == firstPage else isSelected,
+                    onClick = { onPageClick(firstPage) },
+                    label = {
+                        CountedLabel(
+                            text = name,
+                            count = when {
+                                isFirstSubsection -> counts.first()
+                                counts.any { it == null } -> null
+                                else -> counts.sumOf { it ?: 0 }
+                            },
+                        )
+                    },
+                    isSubsection = isFirstSubsection,
+                    shape = if (isOpen) {
+                        shape.copy(topEnd = ConnectedCorner, bottomEnd = ConnectedCorner)
+                    } else {
+                        shape
+                    },
+                )
                 AnimatedVisibility(
                     visible = isOpen,
                     enter = expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(),
@@ -139,9 +149,8 @@ private fun SectionChips(
                 ) {
                     SubsectionChips(
                         categories = categories,
-                        pages = group.pages,
+                        pages = if (hasSameNameSubsection) group.pages.drop(1) else group.pages,
                         currentPage = currentPage,
-                        isContinuation = hasOwnChip,
                         getItemCountForCategory = getItemCountForCategory,
                         onPageClick = onPageClick,
                     )
@@ -151,23 +160,19 @@ private fun SectionChips(
     }
 }
 
-/** The subsections as connected chips, which continue the one of their status if [isContinuation]. */
+/** The subsections as chips connected to the one before them. */
 @Composable
 private fun SubsectionChips(
     categories: List<Category>,
     pages: List<Int>,
     currentPage: Int,
-    isContinuation: Boolean,
     getItemCountForCategory: (Category) -> Int?,
     onPageClick: (Int) -> Unit,
 ) {
     Row {
         pages.forEachIndexed { index, page ->
-            val isStart = index == 0 && !isContinuation
-            val outerCorner = MaterialTheme.shapes.medium.topEnd
-            val startCorner = if (isStart) outerCorner else ConnectedCorner
-            val endCorner = if (index == pages.lastIndex) outerCorner else ConnectedCorner
-            FilterChip(
+            val endCorner = if (index == pages.lastIndex) MaterialTheme.shapes.medium.topEnd else ConnectedCorner
+            TabChip(
                 selected = page == currentPage,
                 onClick = { onPageClick(page) },
                 label = {
@@ -177,21 +182,15 @@ private fun SubsectionChips(
                     )
                 },
                 modifier = Modifier
-                    .padding(start = if (isStart) 0.dp else ButtonGroupDefaults.ConnectedSpaceBetween)
+                    .padding(start = ButtonGroupDefaults.ConnectedSpaceBetween)
                     .semantics { role = Role.Tab },
+                isSubsection = true,
                 shape = RoundedCornerShape(
-                    topStart = startCorner,
+                    topStart = ConnectedCorner,
                     topEnd = endCorner,
                     bottomEnd = endCorner,
-                    bottomStart = startCorner,
+                    bottomStart = ConnectedCorner,
                 ),
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    labelColor = MaterialTheme.colorScheme.onSurface,
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                border = null,
             )
         }
     }

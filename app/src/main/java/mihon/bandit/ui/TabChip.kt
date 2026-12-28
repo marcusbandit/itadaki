@@ -15,7 +15,7 @@ import mihon.icons.materialsymbols.rounded.Check
 
 /**
  * A filled chip for picking a tab or a listing, as in the library's tabs. A selected chip shows a check unless it has
- * an [icon] of its own.
+ * an [icon] of its own. An [isSubsection] chip stands out from the selected tab it belongs to by its colour instead.
  */
 @Composable
 internal fun TabChip(
@@ -24,9 +24,12 @@ internal fun TabChip(
     label: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    isSubsection: Boolean = false,
     shape: Shape = MaterialTheme.shapes.medium,
 ) {
-    val leadingIcon = icon ?: MaterialSymbols.Rounded.Check.takeIf { selected }
+    val leadingIcon = icon ?: MaterialSymbols.Rounded.Check.takeIf { selected && !isSubsection }
+    val selectedColor = with(MaterialTheme.colorScheme) { if (isSubsection) primary else primaryContainer }
+    val onSelectedColor = with(MaterialTheme.colorScheme) { if (isSubsection) onPrimary else onPrimaryContainer }
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -47,9 +50,9 @@ internal fun TabChip(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             labelColor = MaterialTheme.colorScheme.onSurface,
             iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedContainerColor = selectedColor,
+            selectedLabelColor = onSelectedColor,
+            selectedLeadingIconColor = onSelectedColor,
         ),
         border = null,
     )
