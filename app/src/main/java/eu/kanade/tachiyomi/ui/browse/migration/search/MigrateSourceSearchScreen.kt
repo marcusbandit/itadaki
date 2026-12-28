@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
@@ -21,8 +22,6 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceViewModel
 import eu.kanade.tachiyomi.ui.browse.source.browse.SourceFilterDialog
 import eu.kanade.tachiyomi.ui.home.TabEvent
-import mihon.bandit.ui.columnsOrientation
-import mihon.bandit.ui.coverColumns
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.MigrationListRoute
@@ -103,7 +102,7 @@ fun MigrateSourceSearchScreen(
         BrowseSourceContent(
             source = source,
             mangaList = viewModel.mangaPagerFlowFlow.collectAsLazyPagingItems(),
-            columns = coverColumns(viewModel.getColumnsPreference(columnsOrientation())),
+            columns = viewModel.getColumnsPreference(LocalConfiguration.current.orientation),
             displayMode = viewModel.displayMode,
             snackbarHostState = snackbarHostState,
             contentPadding = paddingValues,

@@ -6,11 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
@@ -38,14 +36,12 @@ import kotlinx.coroutines.launch
  */
 val LocalSheetOpened = compositionLocalOf { true }
 
-/** On a tablet the sheet stays in the half of the window that [pane] is, or in the middle of it all without one. */
 @Composable
 fun AdaptiveSheet(
     isTabletUi: Boolean,
     enableImplicitDismiss: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    pane: Alignment.Horizontal? = null,
     content: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -72,16 +68,6 @@ fun AdaptiveSheet(
                         onClick = internalOnDismissRequest,
                     )
                     .fillMaxSize()
-                    .then(
-                        if (pane == null) {
-                            Modifier
-                        } else {
-                            Modifier
-                                .wrapContentWidth(pane)
-                                .fillMaxWidth(0.5f)
-                                .padding(horizontal = 16.dp)
-                        },
-                    )
                     .alpha(alpha.value),
                 contentAlignment = Alignment.Center,
             ) {

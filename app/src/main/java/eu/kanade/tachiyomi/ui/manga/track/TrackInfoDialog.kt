@@ -1014,8 +1014,6 @@ fun TrackInfoDialog(
         AdaptiveSheet(
             onDismissRequest = onDismissRequest,
             enableImplicitDismiss = !sheetNavigator.canPop,
-            // A route of its own, over the series page that opened it
-            pane = Alignment.End,
         ) {
             NavigatorDisplay(
                 navigator = sheetNavigator,

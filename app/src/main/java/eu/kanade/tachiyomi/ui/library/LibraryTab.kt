@@ -42,7 +42,6 @@ import mihon.bandit.library.hiatusSelectionAction
 import mihon.bandit.library.isContinueReadingLoading
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.GlobalSearchRoute
-import mihon.core.navigation.LocalListPane
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.MigrationConfigRoute
@@ -73,11 +72,7 @@ fun LibraryTab() {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val hiatusIds by viewModel.hiatusIds.collectAsStateWithLifecycle()
 
-    val continueCard = continueReadingCard(
-        // The covers in the side bar do the same
-        wanted = LocalListPane.current == null && state.searchQuery.isNullOrEmpty(),
-        enabled = !state.selectionMode,
-    )
+    val continueCard = continueReadingCard(wanted = state.searchQuery.isNullOrEmpty(), enabled = !state.selectionMode)
     val isLoading = state.isLoading || isContinueReadingLoading()
 
     val snackbarHostState = remember { SnackbarHostState() }

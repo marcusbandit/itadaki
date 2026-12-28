@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
@@ -36,8 +37,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import mihon.bandit.library.ChangeCategoryDialog
 import mihon.bandit.ui.TabChip
-import mihon.bandit.ui.columnsOrientation
-import mihon.bandit.ui.coverColumns
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.LocalAssistUrl
 import mihon.core.navigation.LocalNavigator
@@ -175,7 +174,7 @@ fun BrowseSourceScreen(
         BrowseSourceContent(
             source = source,
             mangaList = viewModel.mangaPagerFlowFlow.collectAsLazyPagingItems(),
-            columns = coverColumns(viewModel.getColumnsPreference(columnsOrientation())),
+            columns = viewModel.getColumnsPreference(LocalConfiguration.current.orientation),
             displayMode = viewModel.displayMode,
             snackbarHostState = snackbarHostState,
             contentPadding = paddingValues,

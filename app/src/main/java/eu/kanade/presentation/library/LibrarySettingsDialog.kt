@@ -14,11 +14,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.tachiyomi.ui.library.LibrarySettingsViewModel
 import eu.kanade.tachiyomi.util.system.isReleaseBuildType
-import mihon.bandit.ui.columnsOrientation
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Refresh
 import tachiyomi.core.common.preference.TriState
@@ -240,9 +240,9 @@ private fun ColumnScope.DisplayPage(
     }
 
     if (displayMode != LibraryDisplayMode.List) {
-        val orientation = columnsOrientation()
+        val configuration = LocalConfiguration.current
         val columnPreference = remember {
-            if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
                 viewModel.libraryPreferences.landscapeColumns
             } else {
                 viewModel.libraryPreferences.portraitColumns

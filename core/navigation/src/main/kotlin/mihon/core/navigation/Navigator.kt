@@ -31,7 +31,7 @@ val LocalNavigator = compositionLocalOf<Navigator> {
  * The only way to change a back stack. Its root can't be removed, so [NavigatorDisplay] never gets an empty stack.
  */
 @Stable
-open class Navigator internal constructor(internal val backStack: NavBackStack<NavKey>) {
+class Navigator internal constructor(internal val backStack: NavBackStack<NavKey>) {
 
     val routes: List<NavKey> get() = backStack
 
@@ -44,7 +44,7 @@ open class Navigator internal constructor(internal val backStack: NavBackStack<N
     /**
      * Skips [route] if it's already on top, so a repeated tap doesn't open it twice.
      */
-    open fun push(route: NavKey) {
+    fun push(route: NavKey) {
         if (current != route) backStack.add(route)
     }
 
@@ -93,7 +93,6 @@ fun rememberNavigator(root: NavKey): Navigator {
     return remember(backStack) { Navigator(backStack) }
 }
 
-/** [restingSeries] is shown beside the root while no series is open there, without being on the back stack. */
 @Composable
 fun NavigatorDisplay(
     navigator: Navigator,
@@ -106,28 +105,19 @@ fun NavigatorDisplay(
         defaultPopTransitionSpec(),
     predictivePopTransitionSpec: AnimatedContentTransitionScope<Scene<NavKey>>.(Int) -> ContentTransform =
         defaultPredictivePopTransitionSpec(),
-    restingSeries: MangaRoute? = null,
     entryProvider: (NavKey) -> NavEntry<NavKey>,
 ) {
     val routes = navigator.backStack.toList()
     // Remembered like NavDisplay does, as new entries make a new scene and restart the transition
-    val navEntries = remember(routes, restingSeries) {
+    val navEntries = remember(routes) {
         val counts = mutableMapOf<Any, Int>()
-        val entries = routes.map { route ->
+        routes.map { route ->
             val entry = entryProvider(route)
             val count = (counts[entry.contentKey] ?: 0) + 1
             counts[entry.contentKey] = count
             if (count == 1) return@map entry
             NavEntry(route, contentKey = "${entry.contentKey}#$count", metadata = entry.metadata) { entry.Content() }
         }
-        val restingEntry = restingSeries?.let(entryProvider)?.let { entry ->
-            NavEntry<NavKey>(
-                key = restingSeries,
-                contentKey = "${entry.contentKey}#resting",
-                metadata = entry.metadata + SeriesPanesScene.resting(),
-            ) { entry.Content() }
-        }
-        entries.take(1) + listOfNotNull(restingEntry) + entries.drop(1)
     }
     val entries = rememberDecoratedNavEntries(
         entries = navEntries,

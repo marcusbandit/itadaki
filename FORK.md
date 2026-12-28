@@ -64,11 +64,8 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
 - Updates come in one card per day, with a series' new chapters in one row. The arrow lists them one by one. What you've
   read folds into one row at the end of its day, unless a filter is on. History has the same cards.
 - On phones the tab bar floats over the page, as wide as the screen, and taps that just miss it do nothing.
-- On an unfolded phone or a tablet the tabs, a source's listing and global search keep to the left half, and a series
-  opens on the right half instead of over them. Tapping another cover changes only the right half, which starts on the
-  series you last read. A tag or an author tapped there searches the list on the left. The tab bar stands upright in the
-  bottom left corner, and the covers of the series you last read fill the room above it, in place of the card above the
-  library's covers. Filter and tracking sheets stay on the half that opened them.
+- On an unfolded phone or a tablet the tab bar stands upright in the bottom left corner. The covers of the series you last
+  read fill the room above it, and tapping one opens it.
 - A series' page opens at once with the cover and title you tapped, and the rest fills in as it loads. A screen that is
   leaving lets taps through to the one below, so you can open the next series right away.
 - Covers show their titles below them unless you pick another display mode, in the library and in sources.

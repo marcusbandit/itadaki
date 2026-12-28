@@ -44,12 +44,10 @@ import mihon.bandit.ui.MainTabStyle
 import mihon.bandit.ui.SideTabBarItem
 import mihon.bandit.ui.SideTabBarLayout
 import mihon.core.navigation.DownloadQueueRoute
-import mihon.core.navigation.LocalListPane
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.Navigator
 import mihon.core.navigation.NavigatorDisplay
-import mihon.core.navigation.TabSceneStrategy
 import mihon.core.navigation.predictiveBackPop
 import mihon.core.navigation.rememberNavigator
 import mihon.core.navigation.rememberPredictiveBackNavEntryDecorator
@@ -143,8 +141,6 @@ fun HomeScreen() {
     ResultEffect<ShowBottomNavEvent> { isFloatingBarVisible = it.visible }
 
     val tabStateHolder = rememberSaveableStateHolder()
-    val isSeriesOpen = LocalListPane.current?.isSeriesOpen == true
-    val tabSceneStrategy = remember(isSeriesOpen) { TabSceneStrategy(canGoBack = !isSeriesOpen) }
     val tabs = @Composable {
         MainTabStyle {
             NavigatorDisplay(
@@ -157,7 +153,6 @@ fun HomeScreen() {
                     },
                     rememberPredictiveBackNavEntryDecorator(tabNavigator),
                 ),
-                sceneStrategies = listOf(tabSceneStrategy),
                 transitionSpec = { spec },
                 popTransitionSpec = { spec },
                 predictivePopTransitionSpec = { predictiveBackPop() },
