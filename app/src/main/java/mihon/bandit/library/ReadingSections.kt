@@ -139,6 +139,18 @@ class ReadingSections(
             .distinctUntilChanged()
     }
 
+    /**
+     * The ids of the entries of [library] on hiatus, as [subscribeHiatusIds] has them but without the hidden ones. Only
+     * an update can find the chapter that ends their hiatus.
+     */
+    suspend fun hiatusIds(library: List<LibraryManga>): Set</* Manga */ Long> {
+        val inputs = currentInputs()
+        val hiddenIds = hiddenManga.ids.first()
+        return library
+            .filter { it.id !in hiddenIds && isOnHiatus(it, inputs) }
+            .mapTo(HashSet()) { it.id }
+    }
+
     /** Marks the entries with [mangaIds] as on hiatus until a chapter arrives, or takes them out of it. */
     fun markHiatus(mangaIds: Collection<Long>, onHiatus: Boolean) {
         appScope.launch {
