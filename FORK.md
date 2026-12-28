@@ -67,7 +67,8 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
   read folds into one row at the end of its day, unless a filter is on. History has the same cards.
 - On phones the tab bar floats over the page, as wide as the screen, and taps that just miss it do nothing.
 - On an unfolded phone or a tablet the tab bar stands upright in the bottom left corner. Each tab's buttons, such as search
-  and refresh, stand in the corner above it.
+  and refresh, stand in the corner above it. In the library, Caught up and Behind follow the Reading chip in the same
+  row.
 - A series' page opens at once with the cover and title you tapped, and the rest fills in as it loads. A screen that is
   leaving lets taps through to the one below, so you can open the next series right away.
 - Covers show their titles below them unless you pick another display mode, in the library and in sources.

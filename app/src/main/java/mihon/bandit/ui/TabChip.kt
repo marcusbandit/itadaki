@@ -8,6 +8,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Check
@@ -23,6 +24,7 @@ internal fun TabChip(
     label: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    shape: Shape = MaterialTheme.shapes.medium,
 ) {
     val leadingIcon = icon ?: MaterialSymbols.Rounded.Check.takeIf { selected }
     FilterChip(
@@ -40,7 +42,7 @@ internal fun TabChip(
                 )
             }
         },
-        shape = MaterialTheme.shapes.medium,
+        shape = shape,
         colors = FilterChipDefaults.filterChipColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             labelColor = MaterialTheme.colorScheme.onSurface,

@@ -1,24 +1,31 @@
 package mihon.bandit.library
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.Role
@@ -49,64 +56,44 @@ internal fun ReadingSectionTabs(
     val currentGroupIndex = groups.indexOfFirst { currentPage in it.pages }.coerceAtLeast(0)
     val subsectionPages = groups.getOrNull(currentGroupIndex)?.pages.orEmpty()
 
-    val chips = @Composable { modifier: Modifier ->
-        SectionChips(
-            categories = categories,
-            groups = groups,
-            currentGroupIndex = currentGroupIndex,
-            getItemCountForCategory = getItemCountForCategory,
-            onGroupClick = { onTabItemClick(it.pages.first()) },
-            modifier = modifier,
-        )
-    }
-    val subsections = @Composable { modifier: Modifier ->
-        SubsectionButtons(
-            categories = categories,
-            pages = subsectionPages,
-            currentPage = currentPage,
-            getItemCountForCategory = getItemCountForCategory,
-            onPageClick = onTabItemClick,
-            modifier = modifier,
-        )
-    }
-
     BoxWithConstraints {
-        if (maxWidth >= SideBySideWidth) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                chips(Modifier.weight(1f))
-                if (subsectionPages.size > 1) {
-                    subsections(
-                        Modifier
-                            .width(SubsectionsWidth)
-                            .padding(end = 16.dp),
-                    )
-                }
-            }
-        } else {
-            Column {
-                chips(Modifier)
-                AnimatedVisibility(visible = subsectionPages.size > 1) {
-                    subsections(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
-                }
+        val hasInlineSubsections = maxWidth >= InlineSubsectionsWidth
+        Column {
+            SectionChips(
+                categories = categories,
+                groups = groups,
+                currentGroupIndex = currentGroupIndex,
+                currentPage = currentPage,
+                hasInlineSubsections = hasInlineSubsections,
+                getItemCountForCategory = getItemCountForCategory,
+                onPageClick = onTabItemClick,
+            )
+            AnimatedVisibility(visible = subsectionPages.size > 1 && !hasInlineSubsections) {
+                SubsectionButtons(
+                    categories = categories,
+                    pages = subsectionPages,
+                    currentPage = currentPage,
+                    getItemCountForCategory = getItemCountForCategory,
+                    onPageClick = onTabItemClick,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                )
             }
         }
     }
 }
 
-private val SideBySideWidth = 640.dp
-private val SubsectionsWidth = 320.dp
+private val InlineSubsectionsWidth = 640.dp
+private val ConnectedCorner = CornerSize(4.dp)
 
 @Composable
 private fun SectionChips(
     categories: List<Category>,
     groups: List<PageGroup>,
     currentGroupIndex: Int,
+    currentPage: Int,
+    hasInlineSubsections: Boolean,
     getItemCountForCategory: (Category) -> Int?,
-    onGroupClick: (PageGroup) -> Unit,
-    modifier: Modifier = Modifier,
+    onPageClick: (Int) -> Unit,
 ) {
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = currentGroupIndex)
     LaunchedEffect(currentGroupIndex) {
@@ -114,24 +101,97 @@ private fun SectionChips(
         listState.animateScrollToItem(currentGroupIndex, scrollOffset = -listState.layoutInfo.viewportSize.width / 6)
     }
     LazyRow(
-        modifier = modifier,
         state = listState,
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         itemsIndexed(groups, key = { _, group -> group.pages.first() }) { index, group ->
             val isSelected = index == currentGroupIndex
+            val isOpen = isSelected && hasInlineSubsections && group.pages.size > 1
             val counts = group.pages.map { getItemCountForCategory(categories[it]) }
-            TabChip(
-                selected = isSelected,
-                onClick = { onGroupClick(group) },
+            val firstName = categories[group.pages.first()].visualName
+            val name = group.status?.let { stringResource(it.label) } ?: firstName
+            // On hold has a subsection of the same name, which then stands for both
+            val hasOwnChip = !isOpen || name != firstName
+            val shape = MaterialTheme.shapes.medium
+            Row {
+                if (hasOwnChip) {
+                    TabChip(
+                        selected = isSelected,
+                        onClick = { onPageClick(group.pages.first()) },
+                        label = {
+                            CountedLabel(
+                                text = name,
+                                count = if (counts.any { it == null }) null else counts.sumOf { it ?: 0 },
+                            )
+                        },
+                        shape = if (isOpen) {
+                            shape.copy(topEnd = ConnectedCorner, bottomEnd = ConnectedCorner)
+                        } else {
+                            shape
+                        },
+                    )
+                }
+                AnimatedVisibility(
+                    visible = isOpen,
+                    enter = expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(),
+                    exit = shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(),
+                ) {
+                    SubsectionChips(
+                        categories = categories,
+                        pages = group.pages,
+                        currentPage = currentPage,
+                        isContinuation = hasOwnChip,
+                        getItemCountForCategory = getItemCountForCategory,
+                        onPageClick = onPageClick,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The subsections as connected chips, which continue the one of their status if [isContinuation]. */
+@Composable
+private fun SubsectionChips(
+    categories: List<Category>,
+    pages: List<Int>,
+    currentPage: Int,
+    isContinuation: Boolean,
+    getItemCountForCategory: (Category) -> Int?,
+    onPageClick: (Int) -> Unit,
+) {
+    Row {
+        pages.forEachIndexed { index, page ->
+            val isStart = index == 0 && !isContinuation
+            val outerCorner = MaterialTheme.shapes.medium.topEnd
+            val startCorner = if (isStart) outerCorner else ConnectedCorner
+            val endCorner = if (index == pages.lastIndex) outerCorner else ConnectedCorner
+            FilterChip(
+                selected = page == currentPage,
+                onClick = { onPageClick(page) },
                 label = {
                     CountedLabel(
-                        text = group.status?.let { stringResource(it.label) }
-                            ?: categories[group.pages.first()].visualName,
-                        count = if (counts.any { it == null }) null else counts.sumOf { it ?: 0 },
+                        text = categories[page].visualName,
+                        count = getItemCountForCategory(categories[page]),
                     )
                 },
+                modifier = Modifier
+                    .padding(start = if (isStart) 0.dp else ButtonGroupDefaults.ConnectedSpaceBetween)
+                    .semantics { role = Role.Tab },
+                shape = RoundedCornerShape(
+                    topStart = startCorner,
+                    topEnd = endCorner,
+                    bottomEnd = endCorner,
+                    bottomStart = startCorner,
+                ),
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    labelColor = MaterialTheme.colorScheme.onSurface,
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                border = null,
             )
         }
     }
