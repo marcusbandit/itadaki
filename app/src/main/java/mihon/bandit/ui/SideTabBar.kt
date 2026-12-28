@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +36,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
@@ -62,6 +65,8 @@ internal fun SideTabBar(top: @Composable () -> Unit, tabs: @Composable () -> Uni
         ) {
             Column(
                 modifier = Modifier
+                    // For windows too low for all tabs
+                    .verticalScroll(rememberScrollState())
                     .padding(BarPadding)
                     .selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -114,6 +119,7 @@ internal fun SideTabBarItem(
                         .padding(start = 4.dp, top = 4.dp, end = 4.dp),
                     style = MaterialTheme.typography.labelMedium,
                     autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
+                    overflow = TextOverflow.Ellipsis,
                     maxLines = 1,
                 )
             }
