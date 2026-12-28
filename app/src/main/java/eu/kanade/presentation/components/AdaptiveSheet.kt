@@ -1,7 +1,9 @@
 package eu.kanade.presentation.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import mihon.bandit.ui.currentPane
 import mihon.presentation.core.util.isTabletUi
 import tachiyomi.presentation.core.components.AdaptiveSheet as AdaptiveSheetImpl
 
@@ -16,6 +18,7 @@ fun AdaptiveSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     enableImplicitDismiss: Boolean = true,
+    pane: Alignment.Horizontal? = currentPane(),
     content: @Composable () -> Unit,
 ) {
     AdaptiveSheetImpl(
@@ -23,6 +26,7 @@ fun AdaptiveSheet(
         enableImplicitDismiss = enableImplicitDismiss,
         onDismissRequest = onDismissRequest,
         modifier = modifier,
+        pane = pane,
     ) {
         content()
     }

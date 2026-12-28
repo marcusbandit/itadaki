@@ -68,7 +68,7 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
   opens on the right half instead of over them. Tapping another cover changes only the right half, which starts on the
   series you last read. A tag or an author tapped there searches the list on the left. The tab bar stands upright in the
   bottom left corner, and the covers of the series you last read fill the room above it, in place of the card above the
-  library's covers.
+  library's covers. Filter and tracking sheets stay on the half that opened them.
 - A series' page opens at once with the cover and title you tapped, and the rest fills in as it loads. A screen that is
   leaving lets taps through to the one below, so you can open the next series right away.
 - Covers show their titles below them unless you pick another display mode, in the library and in sources.
