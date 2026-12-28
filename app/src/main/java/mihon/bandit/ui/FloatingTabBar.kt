@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -28,7 +27,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -43,55 +41,43 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import tachiyomi.presentation.core.components.material.LocalFloatingBarInsets
 import kotlin.math.roundToInt
 
 private val BarHeight = 64.dp
 private val BarMargin = 12.dp
 private val TabSpacing = 2.dp
-private val BarInsets = WindowInsets(bottom = BarHeight + BarMargin + BarMargin)
+internal val FloatingBarInsets = WindowInsets(bottom = BarHeight + BarMargin + BarMargin)
 
-/** Lays [bar] over the bottom of [content], whose scaffolds keep room for it even while it isn't visible. */
 @Composable
-internal fun FloatingTabBarLayout(
-    isBarVisible: Boolean,
-    bar: @Composable () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    Box {
-        CompositionLocalProvider(
-            LocalFloatingBarInsets provides BarInsets,
-            content = content,
-        )
-        AnimatedVisibility(
-            visible = isBarVisible,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
-            exit = slideOutVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
-        ) {
-            Surface(
-                modifier = Modifier
-                    // Takes the taps that just miss the bar, so they don't open what lies behind it
-                    .pointerInput(Unit) {}
-                    .windowInsetsPadding(
-                        WindowInsets.navigationBars
-                            .union(WindowInsets.displayCutout)
-                            .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-                    )
-                    .padding(BarMargin)
-                    .fillMaxWidth()
-                    .height(BarHeight),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                shadowElevation = 6.dp,
-            ) {
-                TabRow(
-                    modifier = Modifier
-                        .padding(horizontal = 6.dp)
-                        .selectableGroup(),
-                    content = bar,
+internal fun FloatingTabBar(isVisible: Boolean, modifier: Modifier = Modifier, tabs: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = isVisible,
+        modifier = modifier,
+        enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
+        exit = slideOutVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
+    ) {
+        Surface(
+            modifier = Modifier
+                // Takes the taps that just miss the bar, so they don't open what lies behind it
+                .pointerInput(Unit) {}
+                .windowInsetsPadding(
+                    WindowInsets.navigationBars
+                        .union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                 )
-            }
+                .padding(BarMargin)
+                .fillMaxWidth()
+                .height(BarHeight),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            shadowElevation = 6.dp,
+        ) {
+            TabRow(
+                modifier = Modifier
+                    .padding(horizontal = 6.dp)
+                    .selectableGroup(),
+                content = tabs,
+            )
         }
     }
 }

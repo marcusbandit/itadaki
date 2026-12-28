@@ -7,7 +7,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -39,12 +38,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import mihon.bandit.ui.FloatingTabBarItem
-import mihon.bandit.ui.FloatingTabBarLayout
-import mihon.bandit.ui.LocalSideActions
 import mihon.bandit.ui.MainTabStyle
-import mihon.bandit.ui.SideActions
 import mihon.bandit.ui.SideTabBarItem
-import mihon.bandit.ui.SideTabBarLayout
+import mihon.bandit.ui.TabBarLayout
 import mihon.core.navigation.DownloadQueueRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
@@ -137,13 +133,17 @@ fun HomeScreen() {
     val tabNavigator = rememberNavigator(TopLevelRoute.Library)
     val navigator = LocalNavigator.current
     val resultEventBus = LocalResultEventBus.current
-    val tabletUi = isTabletUi()
 
     var isFloatingBarVisible by remember { mutableStateOf(true) }
     ResultEffect<ShowBottomNavEvent> { isFloatingBarVisible = it.visible }
 
     val tabStateHolder = rememberSaveableStateHolder()
-    val tabs = @Composable {
+    TabBarLayout(
+        isUpright = isTabletUi(),
+        isFloatingBarVisible = isFloatingBarVisible,
+        sideTabs = { TABS.fastForEach { SideTabBarItem(it, tabNavigator) } },
+        floatingTabs = { TABS.fastForEach { FloatingTabBarItem(it, tabNavigator) } },
+    ) {
         MainTabStyle {
             NavigatorDisplay(
                 navigator = tabNavigator,
@@ -181,20 +181,6 @@ fun HomeScreen() {
                 },
             )
         }
-    }
-    if (tabletUi) {
-        val sideActions = remember { SideActions() }
-        SideTabBarLayout(
-            bar = { TABS.fastForEach { SideTabBarItem(it, tabNavigator) } },
-            top = { sideActions.Content() },
-            content = { CompositionLocalProvider(LocalSideActions provides sideActions, content = tabs) },
-        )
-    } else {
-        FloatingTabBarLayout(
-            isBarVisible = isFloatingBarVisible,
-            bar = { TABS.fastForEach { FloatingTabBarItem(it, tabNavigator) } },
-            content = tabs,
-        )
     }
 
     ResultEffect<TabEvent> {

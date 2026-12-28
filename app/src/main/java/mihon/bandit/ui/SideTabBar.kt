@@ -4,10 +4,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.only
@@ -44,46 +42,31 @@ private val BarWidth = 64.dp
 private val BarMargin = 10.dp
 private val BarPadding = 6.dp
 
-/** Puts [bar] in the bottom corner beside [content], with [top] in the room above it. */
+/** The tabs in the bottom corner, with [top] in the room above them. */
 @Composable
-internal fun SideTabBarLayout(
-    bar: @Composable () -> Unit,
-    top: @Composable () -> Unit,
-    content: @Composable () -> Unit,
-) {
+internal fun SideTabBar(top: @Composable () -> Unit, tabs: @Composable () -> Unit) {
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
-    Surface(color = MaterialTheme.colorScheme.background) {
-        Row {
+    Column(
+        modifier = Modifier
+            .windowInsetsPadding(insets.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
+            .padding(start = BarMargin, top = BarMargin, bottom = BarMargin)
+            .width(BarWidth)
+            .fillMaxHeight(),
+        verticalArrangement = Arrangement.spacedBy(BarMargin),
+    ) {
+        Box(modifier = Modifier.weight(1f)) { top() }
+        Surface(
+            shape = RoundedCornerShape(BarWidth / 2),
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            shadowElevation = 6.dp,
+        ) {
             Column(
                 modifier = Modifier
-                    .windowInsetsPadding(insets.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
-                    .padding(start = BarMargin, top = BarMargin, bottom = BarMargin)
-                    .width(BarWidth)
-                    .fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(BarMargin),
+                    .padding(BarPadding)
+                    .selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Box(modifier = Modifier.weight(1f)) { top() }
-                Surface(
-                    shape = RoundedCornerShape(BarWidth / 2),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    shadowElevation = 6.dp,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .padding(BarPadding)
-                            .selectableGroup(),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        bar()
-                    }
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .consumeWindowInsets(insets.only(WindowInsetsSides.Start)),
-            ) {
-                content()
+                tabs()
             }
         }
     }
