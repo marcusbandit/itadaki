@@ -141,6 +141,11 @@ class HiatusStoreTest {
     }
 
     @Test
+    fun `records keep the field that earlier versions can't read them without`() {
+        Json.encodeToString(HiatusRecord(sinceMillis = 1)) shouldBe """{"sinceMillis":1,"fromReading":true}"""
+    }
+
+    @Test
     fun `records go into backups`() {
         Preference.isAppState(HiatusStore.KEY) shouldBe false
         Preference.isPrivate(HiatusStore.KEY) shouldBe false

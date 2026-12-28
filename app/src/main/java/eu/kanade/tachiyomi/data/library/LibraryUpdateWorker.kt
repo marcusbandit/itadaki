@@ -180,8 +180,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         val libraryManga = getLibraryManga.await()
         val section = ReadingSection.fromCategoryId(categoryId)
         // Only an update can find the chapter that ends a hiatus, so those entries are always checked
-        val onHiatus = readingSections.filter(libraryManga, setOf(ReadingSection.Hiatus.categoryId))
-            .mapTo(HashSet()) { it.id }
+        val onHiatus = readingSections.hiatusIds(libraryManga)
 
         val listToUpdate = if (checkedIds != null) {
             readingSections.filter(libraryManga, checkedIds)

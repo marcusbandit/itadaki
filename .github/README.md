@@ -17,9 +17,9 @@ with or endorsed by the Mihon project.
   or read progress as fallbacks.
 - Releases of the same chapter by different scanlators merge into one row and count once in badges, updates,
   notifications and trackers, and the reader stays with the same scanlator when it can.
-- Series on hiatus move out of Reading into Hiatus and still get library updates. They return when a new chapter arrives
-  or the source status changes, and you can mark a series on hiatus by hand too. With tracking updates on, they also go
-  on hold on your trackers.
+- Series on hiatus move out of Reading into Hiatus once you're caught up and still get library updates. They return when
+  a new chapter arrives or the source status changes, and you can mark a series on hiatus by hand too. With tracking
+  updates on, they also go on hold on your trackers.
 - Incognito mode adds a Hidden section. Outside incognito mode its series are missing from the library, search, Updates
   and History, and reading them saves progress without history or tracker updates. You can restrict extensions to
   incognito mode too.

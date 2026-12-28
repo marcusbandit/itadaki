@@ -126,17 +126,32 @@ class ReadingSections(
         }
     }
 
-    /** The ids of the library entries in On hold > Hiatus, whatever the library's search and filters show. */
+    /**
+     * The ids of the library entries in On hold > Hiatus, and of the ones in Behind that the reader marked as on hiatus,
+     * whatever the library's search and filters show.
+     */
     fun subscribeHiatusIds(): Flow<Set<Long>> {
         return combine(getLibraryManga.subscribe(), subscribe()) { library, inputs ->
             library
-                .filter { resolveShown(it, inputs) == ReadingSection.Hiatus }
+                .filter { isOnHiatus(it, inputs) }
                 .mapTo(HashSet()) { it.id }
         }
             .distinctUntilChanged()
     }
 
-    /** Puts the entries with [mangaIds] in Hiatus until a chapter arrives, or takes them out of it. */
+    /**
+     * The ids of the entries of [library] on hiatus, as [subscribeHiatusIds] has them but without the hidden ones. Only
+     * an update can find the chapter that ends their hiatus.
+     */
+    suspend fun hiatusIds(library: List<LibraryManga>): Set</* Manga */ Long> {
+        val inputs = currentInputs()
+        val hiddenIds = hiddenManga.ids.first()
+        return library
+            .filter { it.id !in hiddenIds && isOnHiatus(it, inputs) }
+            .mapTo(HashSet()) { it.id }
+    }
+
+    /** Marks the entries with [mangaIds] as on hiatus until a chapter arrives, or takes them out of it. */
     fun markHiatus(mangaIds: Collection<Long>, onHiatus: Boolean) {
         appScope.launch {
             setHiatus(getLibraryManga.await().filter { it.id in mangaIds }, onHiatus)
@@ -151,7 +166,7 @@ class ReadingSections(
     suspend fun endHiatus(mangaIds: Set</* Manga */ Long>) {
         val inputs = currentInputs()
         val onHiatus = getLibraryManga.await()
-            .filter { it.id in mangaIds && resolveShown(it, inputs) == ReadingSection.Hiatus }
+            .filter { it.id in mangaIds && isOnHiatus(it, inputs) }
         setHiatus(onHiatus, onHiatus = false)
     }
 
@@ -238,6 +253,11 @@ class ReadingSections(
             statedStatus = statedStatus(manga, inputs.stated),
             hiatus = inputs.hiatusRecords[seriesKey(manga.manga)],
         )
+    }
+
+    private fun isOnHiatus(manga: LibraryManga, inputs: Inputs): Boolean {
+        return resolveShown(manga, inputs) == ReadingSection.Hiatus ||
+            ReadingSectionRules.isMarked(manga, inputs.hiatusRecords[seriesKey(manga.manga)])
     }
 
     /** [categories] without the ones named like a reading status, whose entries the sections already show. */

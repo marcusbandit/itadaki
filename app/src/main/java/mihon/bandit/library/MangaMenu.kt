@@ -32,7 +32,7 @@ import kotlin.time.Duration.Companion.seconds
 /** Entries the fork adds to the end of the manga screen's overflow menu. */
 val LocalMangaMenuActions = compositionLocalOf { emptyList<AppBar.AppBarAction>() }
 
-/** Whether the manga on the manga screen is in Hiatus, which its status line then shows over the source's status. */
+/** Whether the manga on the manga screen is on hiatus, which its status line then shows over the source's status. */
 val LocalMangaOnHiatus = compositionLocalOf { false }
 
 /** What the manga screen can show of its series while it loads. */
@@ -40,7 +40,7 @@ val LocalMangaPreview = compositionLocalOf<Manga?> { null }
 
 /**
  * Gives the manga screen in [content] the fork's entries in its overflow and download menus, and tells it whether the
- * manga is in Hiatus and how far its tracker is, and what it can show while it loads. Its colours come from the cover.
+ * manga is on hiatus and how far its tracker is, and what it can show while it loads. Its colours come from the cover.
  * The overflow entries only show while the manga is in the library.
  */
 @Composable
