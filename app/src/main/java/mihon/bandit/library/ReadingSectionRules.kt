@@ -1,5 +1,6 @@
 package mihon.bandit.library
 
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.model.MangaStatus
@@ -10,14 +11,15 @@ import kotlin.time.Instant
  *
  * @property sinceMillis when the hiatus began: first seen from the source, or marked by the reader.
  * @property fromReading only false in records of earlier versions, for an entry that wasn't in Reading when its hiatus
- *  began, or that the reader took out of Hiatus. [ReadingSectionRules.reconcileHiatus] tells the two apart.
+ *  began, or that the reader took out of Hiatus. [ReadingSectionRules.reconcileHiatus] can't tell the two apart, so it
+ *  takes one caught up in Reading for taken out. Always written, as earlier versions can't read a record without it.
  * @property manual whether the reader marked it, whatever the source says. The mark lasts until a chapter arrives.
  * @property keptOut whether the reader took it out of Hiatus, which holds until the source status changes.
  */
 @Serializable
 data class HiatusRecord(
     val sinceMillis: Long,
-    val fromReading: Boolean = true,
+    @EncodeDefault val fromReading: Boolean = true,
     val manual: Boolean = false,
     val keptOut: Boolean = false,
 ) {
