@@ -114,7 +114,8 @@ the next import conflicts with this one again. Push `mihon` too. Mihon's workflo
 
 New code lives under `mihon/bandit/` in `app` and `domain` and in the fork's resources, and Mihon's files carry only
 small hooks into it. Mihon's composables for the series page's header and chapter rows, the library's tabs, the
-updates list and global search's result rows stay in place unused, so its changes to them don't conflict.
+updates list, global search's result rows, and the reader's bottom bar and settings dialog stay in place unused, so
+its changes to them don't conflict.
 
 ## Releases
 
