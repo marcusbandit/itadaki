@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,9 +28,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import eu.kanade.presentation.manga.components.MangaCover
@@ -102,12 +103,13 @@ fun MigrationProgressCard(
 private fun MovingSeries(progress: MigrationProgress, modifier: Modifier = Modifier) {
     val slideSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val fadeSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val forward = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
     AnimatedContent(
         targetState = progress,
         modifier = modifier,
         transitionSpec = {
-            val enter = slideInHorizontally(slideSpec) { it / 3 } + fadeIn(fadeSpec)
-            val exit = slideOutHorizontally(slideSpec) { -it / 3 } + fadeOut(fadeSpec)
+            val enter = slideInHorizontally(slideSpec) { forward * it / 3 } + fadeIn(fadeSpec)
+            val exit = slideOutHorizontally(slideSpec) { -forward * it / 3 } + fadeOut(fadeSpec)
             enter togetherWith exit
         },
         contentKey = { it.current.id },
@@ -122,13 +124,21 @@ private fun MovingSeries(progress: MigrationProgress, modifier: Modifier = Modif
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SeriesInSource(manga = moving.current, source = moving.currentSource)
+                SeriesInSource(
+                    manga = moving.current,
+                    source = moving.currentSource,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
                 Icon(
                     imageVector = MaterialSymbols.AutoMirroredRounded.ArrowForward,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                 )
-                SeriesInSource(manga = moving.target, source = moving.targetSource)
+                SeriesInSource(
+                    manga = moving.target,
+                    source = moving.targetSource,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
             }
             Text(
                 text = moving.current.title,
@@ -143,9 +153,9 @@ private fun MovingSeries(progress: MigrationProgress, modifier: Modifier = Modif
 }
 
 @Composable
-private fun SeriesInSource(manga: Manga, source: String) {
+private fun SeriesInSource(manga: Manga, source: String, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier.width(96.dp),
+        modifier = modifier.widthIn(max = 96.dp),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
