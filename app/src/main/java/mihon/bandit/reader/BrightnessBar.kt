@@ -4,12 +4,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Icon
@@ -26,11 +26,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.R
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -110,8 +110,10 @@ private fun BrightnessControls(
         Slider(
             value = scale,
             onValueChange = { newScale ->
-                onStoredBrightnessChange(BrightnessScale.toStored(newScale))
-                if (!customBrightness) onCustomBrightnessChange(true)
+                if (newScale != scale) {
+                    onStoredBrightnessChange(BrightnessScale.toStored(newScale))
+                    if (!customBrightness) onCustomBrightnessChange(true)
+                }
             },
             modifier = Modifier
                 .weight(1f)
@@ -119,24 +121,22 @@ private fun BrightnessControls(
                 .systemGestureExclusion()
                 .semantics { contentDescription = sliderName },
             valueRange = 0..BrightnessScale.MAX,
-            // A step for every value would draw a hundred ticks
-            steps = 0,
             interactionSource = interactionSource,
             track = { sliderState ->
                 SliderDefaults.Track(
                     sliderState = sliderState,
                     trackCornerSize = SmallTrackCorner,
                     modifier = Modifier.height(SmallTrackHeight),
+                    // A hundred of them would fill the track
+                    drawTick = { _, _ -> },
                 )
             },
         )
-        Text(
-            text = scale.toString(),
-            modifier = Modifier
-                .widthIn(min = 28.dp)
-                .clearAndSetSemantics {},
-            textAlign = TextAlign.End,
-        )
+        Box(modifier = Modifier.clearAndSetSemantics {}, contentAlignment = Alignment.CenterEnd) {
+            Text(text = scale.toString())
+            // Keeps the slider's width when the number gains a digit
+            Text(text = BrightnessScale.MAX.toString(), color = Color.Transparent)
+        }
         Switch(
             checked = customBrightness,
             onCheckedChange = { enabled ->
