@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -50,35 +51,51 @@ fun TabbedDialog(
         modifier = modifier,
         onDismissRequest = onDismissRequest,
     ) {
-        val scope = rememberCoroutineScope()
+        TabbedPages(
+            tabTitles = tabTitles,
+            pagerState = pagerState,
+            besideTabs = { tabOverflowMenuContent?.let { MoreMenu(it) } },
+            content = content,
+        )
+    }
+}
 
-        Column {
-            Row {
-                PrimaryTabRow(
-                    modifier = Modifier.weight(1f),
-                    selectedTabIndex = pagerState.currentPage,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    tabTitles.fastForEachIndexed { index, tab ->
-                        Tab(
-                            selected = pagerState.currentPage == index,
-                            onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                            text = { TabText(text = tab) },
-                            unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+/** The tabs of a [TabbedDialog] without the dialog, with [besideTabs] at the end of their row. */
+@Composable
+fun TabbedPages(
+    tabTitles: List<String>,
+    pagerState: PagerState = rememberPagerState { tabTitles.size },
+    besideTabs: @Composable RowScope.() -> Unit = {},
+    content: @Composable (Int) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PrimaryTabRow(
+                modifier = Modifier.weight(1f),
+                selectedTabIndex = pagerState.currentPage,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                tabTitles.fastForEachIndexed { index, tab ->
+                    Tab(
+                        selected = pagerState.currentPage == index,
+                        onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                        text = { TabText(text = tab) },
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
-
-                tabOverflowMenuContent?.let { MoreMenu(it) }
             }
 
-            HorizontalPager(
-                modifier = if (LocalSheetOpened.current) Modifier.animateContentSize() else Modifier,
-                state = pagerState,
-                verticalAlignment = Alignment.Top,
-                pageContent = { page -> content(page) },
-            )
+            besideTabs()
         }
+
+        HorizontalPager(
+            modifier = if (LocalSheetOpened.current) Modifier.animateContentSize() else Modifier,
+            state = pagerState,
+            verticalAlignment = Alignment.Top,
+            pageContent = { page -> content(page) },
+        )
     }
 }
 

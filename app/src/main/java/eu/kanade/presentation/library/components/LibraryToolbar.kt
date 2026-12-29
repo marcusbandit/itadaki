@@ -40,6 +40,7 @@ fun LibraryToolbar(
     onClickOpenRandomManga: () -> Unit,
     searchQuery: String?,
     onSearchQueryChange: (String?) -> Unit,
+    isSettingsOpen: Boolean,
     scrollBehavior: TopAppBarScrollBehavior?,
 ) = when {
     selectedCount > 0 -> LibrarySelectionToolbar(
@@ -57,6 +58,7 @@ fun LibraryToolbar(
         onClickRefresh = onClickRefresh,
         updateButton = updateButton,
         onClickOpenRandomManga = onClickOpenRandomManga,
+        isSettingsOpen = isSettingsOpen,
         scrollBehavior = scrollBehavior,
     )
 }
@@ -71,6 +73,7 @@ private fun LibraryRegularToolbar(
     onClickRefresh: () -> Unit,
     updateButton: @Composable () -> Unit,
     onClickOpenRandomManga: () -> Unit,
+    isSettingsOpen: Boolean,
     scrollBehavior: TopAppBarScrollBehavior?,
 ) {
     val pillAlpha = if (isSystemInDarkTheme()) 0.12f else 0.08f
@@ -101,10 +104,11 @@ private fun LibraryRegularToolbar(
             AppBarActions(
                 listOf(
                     AppBar.Action(
-                        title = stringResource(MR.strings.action_filter),
+                        title = stringResource(MR.strings.action_sort),
                         icon = MaterialSymbols.Rounded.FilterList,
                         iconTint = filterTint,
                         onClick = onClickFilter,
+                        isActive = isSettingsOpen,
                     ),
                 ),
             )

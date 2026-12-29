@@ -78,6 +78,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import kotlin.time.Duration.Companion.seconds
 
 private val CoverCorner = 16.dp
+private val CompactCoverCorner = 14.dp
 
 /** The series last read, and the [chapter] to go on with. */
 @Immutable
@@ -103,11 +104,19 @@ internal fun List<Chapter>.nextAfter(lastChapterId: Long): Chapter? {
         ?.lead
 }
 
+/** The height of a compact card. */
+internal val CompactCardHeight = 92.dp
+
 /**
- * The card that goes on with the series last read, or null while it isn't [wanted] or would leave no room for covers.
+ * The card that goes on with the series last read, or null while it isn't [wanted] or would leave no room for covers. A
+ * [isCompact] one fills the width it gets.
  */
 @Composable
-internal fun continueReadingCard(wanted: Boolean, enabled: Boolean): (@Composable () -> Unit)? {
+internal fun continueReadingCard(
+    wanted: Boolean,
+    enabled: Boolean,
+    isCompact: Boolean,
+): (@Composable () -> Unit)? {
     val viewModel = metroViewModel<ContinueReadingViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val windowSize = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
@@ -122,6 +131,7 @@ internal fun continueReadingCard(wanted: Boolean, enabled: Boolean): (@Composabl
         ContinueReadingCard(
             continueReading = continueReading,
             enabled = enabled,
+            isCompact = isCompact,
             onColor = { viewModel.keepColor(manga, it) },
             onClick = {
                 openCover()
@@ -131,9 +141,13 @@ internal fun continueReadingCard(wanted: Boolean, enabled: Boolean): (@Composabl
                 val chapter = continueReading.chapter
                 context.startActivity(ReaderActivity.newIntent(context, chapter.mangaId, chapter.id))
             },
-            modifier = Modifier
-                .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 8.dp)
-                .widthIn(max = if (windowSize.width < WideWindow) Dp.Unspecified else WideWindowCardWidth),
+            modifier = if (isCompact) {
+                Modifier.fillMaxWidth()
+            } else {
+                Modifier
+                    .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 8.dp)
+                    .widthIn(max = if (windowSize.width < WideWindow) Dp.Unspecified else WideWindowCardWidth)
+            },
         )
     }
 }
@@ -141,13 +155,14 @@ internal fun continueReadingCard(wanted: Boolean, enabled: Boolean): (@Composabl
 private val MinWindowHeight = 480.dp
 private val WideWindow = 600.dp
 
-/** Keeps the card beside the navigation rail on one side of an unfolded phone's hinge. */
+/** Keeps the card beside the tab bar on one side of an unfolded phone's hinge. */
 private val WideWindowCardWidth = 328.dp
 
 @Composable
 private fun ContinueReadingCard(
     continueReading: ContinueReading,
     enabled: Boolean,
+    isCompact: Boolean,
     onColor: (Color) -> Unit,
     onClick: () -> Unit,
     onContinueClick: () -> Unit,
@@ -159,6 +174,7 @@ private fun ContinueReadingCard(
             ContinueReadingCardContent(
                 continueReading = continueReading,
                 enabled = enabled,
+                isCompact = isCompact,
                 onClick = onClick,
                 onContinueClick = onContinueClick,
                 modifier = modifier,
@@ -194,6 +210,7 @@ private fun FadingColors(content: @Composable () -> Unit) {
 private fun ContinueReadingCardContent(
     continueReading: ContinueReading,
     enabled: Boolean,
+    isCompact: Boolean,
     onClick: () -> Unit,
     onContinueClick: () -> Unit,
     modifier: Modifier,
@@ -208,20 +225,24 @@ private fun ContinueReadingCardContent(
         Row(
             modifier = Modifier
                 .clickable(enabled = enabled, onClick = onClick)
-                .padding(12.dp),
+                .padding(if (isCompact) 10.dp else 12.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MangaCover.Book(
-                modifier = Modifier.size(width = 64.dp, height = 96.dp),
+                modifier = if (isCompact) {
+                    Modifier.size(width = 48.dp, height = 72.dp)
+                } else {
+                    Modifier.size(width = 64.dp, height = 96.dp)
+                },
                 data = manga.asMangaCover(),
-                shape = RoundedCornerShape(CoverCorner),
+                shape = RoundedCornerShape(if (isCompact) CompactCoverCorner else CoverCorner),
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = manga.title,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 2,
+                    maxLines = if (isCompact) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -241,7 +262,7 @@ private fun ContinueReadingCardContent(
                     progress = { continueReading.readCount.toFloat() / continueReading.chapterCount },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp),
+                        .padding(top = if (isCompact) 2.dp else 6.dp),
                     // Standing still, since nothing is loading
                     waveSpeed = 0.dp,
                 )
@@ -249,7 +270,7 @@ private fun ContinueReadingCardContent(
             FilledIconButton(
                 onClick = onContinueClick,
                 enabled = enabled,
-                modifier = Modifier.size(60.dp),
+                modifier = Modifier.size(if (isCompact) 56.dp else 60.dp),
                 shape = RoundedCornerShape(20.dp),
             ) {
                 Icon(

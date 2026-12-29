@@ -21,10 +21,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 
 /** Where the app bars of the tabs put their buttons instead, or null when they keep them. */
 val LocalSideActions = compositionLocalOf<SideActions?> { null }
+
+internal val SideButtonSize = 56.dp
 
 /** The buttons of the tab on screen, shown beside it. */
 @Stable
@@ -58,11 +61,15 @@ class SideActions {
         val bar = shown ?: return
         key(bar) {
             CompositionLocalProvider(bar.context) {
-                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                CompositionLocalProvider(
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+                    LocalAppBarButtonSize provides SideButtonSize,
+                ) {
                     // One button wide, so each gets a line, and the buttons still get the row they're written for
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         bar.buttons(this)
                     }

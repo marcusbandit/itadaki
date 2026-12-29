@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import tachiyomi.presentation.core.components.material.LocalFloatingBarInsets
 
 /** From here there's room for a tab's buttons above the upright tab bar. */
-private val SideActionsMinHeight = 610.dp
+private val SideActionsMinHeight = 640.dp
 
 /**
  * Shows [sideTabs] upright beside [content], or [floatingTabs] over the bottom of it, whose scaffolds keep room for them

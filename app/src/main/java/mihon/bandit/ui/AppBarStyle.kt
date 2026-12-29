@@ -1,14 +1,17 @@
 package mihon.bandit.ui
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 
 /** The colour behind each icon button in an app bar. */
@@ -16,6 +19,12 @@ val LocalAppBarButtonColor = compositionLocalOf { Color.Transparent }
 
 /** The style of an app bar's title, or null for the app bar's own. */
 val LocalAppBarTitleStyle = compositionLocalOf<TextStyle?> { null }
+
+/** The size of each icon button in an app bar, or null for the button's own. */
+val LocalAppBarButtonSize = compositionLocalOf<Dp?> { null }
+
+@Composable
+internal fun Modifier.appBarButtonSize(): Modifier = LocalAppBarButtonSize.current?.let { size(it) } ?: this
 
 @Composable
 internal fun appBarButtonColors(): IconButtonColors {

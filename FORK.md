@@ -69,9 +69,12 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
 - Updates come in one card per day, with a series' new chapters in one row. The arrow lists them one by one. What you've
   read folds into one row at the end of its day, unless a filter is on. History has the same cards.
 - On phones the tab bar floats over the page, as wide as the screen, and taps that just miss it do nothing.
-- On an unfolded phone or a tablet the tab bar stands upright in the bottom left corner. Each tab's buttons, such as search
-  and refresh, stand in the corner above it. In the library, Caught up and Behind follow the Reading chip in the same
-  row.
+- On an unfolded phone or a tablet the tab bar stands upright in the bottom left corner. Each tab's buttons, such as
+  refresh, stand in the corner above it, and its search stands at the top of the page. In the library, Caught up and
+  Behind follow the Reading chip in the same row, and the continue reading card has the top right to itself.
+- The library's settings open on Sort, from their button or by tapping Library again. On an unfolded phone they stand
+  beside the covers, which show every change at once. Display draws the layouts, sets the columns, shows on a cover what
+  the badges look like, and turns the continue reading card off.
 - A series' page opens at once with the cover and title you tapped, and the rest fills in as it loads. A screen that is
   leaving lets taps through to the one below, so you can open the next series right away.
 - Covers show their titles below them unless you pick another display mode, in the library and in sources.
@@ -93,8 +96,8 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
   three switches, and the rest in Colors, Wide pages and zoom, and Page turning. While Colors is open, the page behind
   isn't dimmed and the bars hide, so you can judge the colors.
 - Library updates run every 12 hours on any unmetered network by default, and skip only finished series.
-- The library's update button checks the sections and categories you pick, whatever the restrictions say. Press and hold
-  it to pick them. Caught up and Hiatus are picked to begin with.
+- The library's update button checks the sections and categories you pick, whatever the restrictions say. Its arrow
+  opens the list to pick them from. Caught up and Hiatus are picked to begin with.
 
 ## Updating from Mihon
 
@@ -113,9 +116,9 @@ Fix the conflicts, run `./gradlew check` and try the app. Land it with a merge c
 the next import conflicts with this one again. Push `mihon` too. Mihon's workflows stay deleted.
 
 New code lives under `mihon/bandit/` in `app` and `domain` and in the fork's resources, and Mihon's files carry only
-small hooks into it. Mihon's composables for the series page's header and chapter rows, the library's tabs, the
-updates list, global search's result rows, and the reader's bottom bar and settings dialog stay in place unused, so
-its changes to them don't conflict.
+small hooks into it. Mihon's composables for the series page's header and chapter rows, the library's tabs and display
+settings, the reader's bottom bar and settings, the updates list and global search's result rows stay in place unused,
+so its changes to them don't conflict.
 
 ## Releases
 

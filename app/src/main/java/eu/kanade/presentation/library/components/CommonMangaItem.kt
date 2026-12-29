@@ -305,6 +305,49 @@ private fun MangaGridCover(
     }
 }
 
+/** [cover] with every badge that's on, to choose them by. */
+@Composable
+internal fun BadgePreviewCover(
+    cover: MangaCoverModel?,
+    hasUnread: Boolean,
+    hasRating: Boolean,
+    hasDownloads: Boolean,
+    hasLocal: Boolean,
+    hasLanguage: Boolean,
+    hasReadButton: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    MangaGridCover(
+        modifier = modifier,
+        cover = {
+            MangaCover.Book(
+                modifier = Modifier.fillMaxWidth(),
+                data = cover,
+                shape = GridCoverShape,
+            )
+        },
+        badgesStart = {
+            if (hasDownloads) DownloadsBadge(count = 4)
+            if (hasLocal) LanguageBadge(isLocal = true, sourceLanguage = "")
+            if (hasLanguage) LanguageBadge(isLocal = false, sourceLanguage = "EN")
+        },
+        badgesEnd = { if (hasUnread) UnreadBadge(count = 12) },
+        badgesBottom = { if (hasRating) RatingBadge(rating = "8.5") },
+        content = {
+            if (hasReadButton) {
+                ContinueReadingButton(
+                    size = ContinueReadingButtonSizeLarge,
+                    iconSize = ContinueReadingButtonIconSizeLarge,
+                    onClick = {},
+                    modifier = Modifier
+                        .padding(ContinueReadingButtonGridPadding)
+                        .align(Alignment.BottomEnd),
+                )
+            }
+        },
+    )
+}
+
 @Composable
 private fun GridItemTitle(
     title: String,

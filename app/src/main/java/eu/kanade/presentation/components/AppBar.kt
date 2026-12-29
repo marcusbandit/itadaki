@@ -4,7 +4,9 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -14,6 +16,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +32,7 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -56,9 +60,11 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.drop
+import mihon.bandit.ui.LocalAppBarButtonSize
 import mihon.bandit.ui.LocalAppBarTitleStyle
 import mihon.bandit.ui.LocalSideActions
 import mihon.bandit.ui.appBarButtonColors
+import mihon.bandit.ui.appBarButtonSize
 import mihon.bandit.ui.leaveEmptySearch
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
@@ -67,7 +73,6 @@ import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Search
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.theme.active
 import tachiyomi.presentation.core.util.clearFocusOnSoftKeyboardHide
 import tachiyomi.presentation.core.util.runOnEnterKeyPressed
 import tachiyomi.presentation.core.util.secondaryItemAlpha
@@ -168,7 +173,7 @@ fun AppBar(
             title = titleContent,
             actions = {
                 titleActions()
-                if (sideActions == null) actions()
+                if (sideActions == null) actions() else Spacer(modifier = Modifier.width(8.dp))
             },
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = backgroundColor ?: MaterialTheme.colorScheme.surfaceColorAtElevation(
@@ -233,12 +238,17 @@ fun AppBarActions(
         ) {
             IconButton(
                 onClick = it.onClick,
+                modifier = Modifier.appBarButtonSize(),
                 enabled = it.enabled,
-                colors = appBarButtonColors(),
+                colors = if (it.isActive) {
+                    IconButtonDefaults.filledIconButtonColors()
+                } else {
+                    appBarButtonColors()
+                },
             ) {
                 Icon(
                     imageVector = it.icon,
-                    tint = it.iconTint ?: LocalContentColor.current,
+                    tint = it.iconTint.takeIf { _ -> !it.isActive } ?: LocalContentColor.current,
                     contentDescription = it.title,
                 )
             }
@@ -259,6 +269,7 @@ fun AppBarActions(
         ) {
             IconButton(
                 onClick = { showMenu = !showMenu },
+                modifier = Modifier.appBarButtonSize(),
                 colors = appBarButtonColors(),
             ) {
                 Icon(
@@ -326,7 +337,11 @@ fun SearchToolbar(
     }
     LaunchedEffect(searchQuery) {
         val isTyped = searchQuery in typedQueries
-        while (isTyped && typedQueries.removeFirst() != searchQuery) Unit
+        if (isTyped) {
+            do {
+                val typed = typedQueries.removeFirst()
+            } while (typed != searchQuery)
+        }
         when {
             searchQuery == null -> {
                 typedQueries.clear()
@@ -404,6 +419,12 @@ fun SearchToolbar(
         },
         navigateUp = if (searchQuery == null) navigateUp else onClickCloseSearch,
         titleActions = {
+            // Beside the title when the other buttons are beside the page
+            if (searchEnabled && searchQuery == null && hasSideActions) {
+                CompositionLocalProvider(LocalAppBarButtonSize provides TitleSearchButtonSize) {
+                    SearchButton(onClick = { onChangeSearchQuery("") })
+                }
+            }
             if (searchEnabled && !searchQuery.isNullOrEmpty()) {
                 TooltipBox(
                     positionProvider = rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
@@ -433,36 +454,8 @@ fun SearchToolbar(
         },
         actions = {
             key("search") {
-                // Beside the page it stays during a search, so the buttons below it don't move up
-                if (searchEnabled && (searchQuery == null || hasSideActions)) {
-                    val searchLabel = stringResource(
-                        if (searchQuery == null) MR.strings.action_search else MR.strings.action_close,
-                    )
-                    TooltipBox(
-                        positionProvider = rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                        tooltip = {
-                            PlainTooltip {
-                                Text(searchLabel)
-                            }
-                        },
-                        state = rememberTooltipState(),
-                        focusable = false,
-                    ) {
-                        IconButton(
-                            onClick = { if (searchQuery == null) onChangeSearchQuery("") else onClickCloseSearch() },
-                            colors = appBarButtonColors(),
-                        ) {
-                            Icon(
-                                MaterialSymbols.Rounded.Search,
-                                contentDescription = searchLabel,
-                                tint = if (searchQuery == null) {
-                                    LocalContentColor.current
-                                } else {
-                                    MaterialTheme.colorScheme.active
-                                },
-                            )
-                        }
-                    }
+                if (searchEnabled && searchQuery == null && !hasSideActions) {
+                    SearchButton(onClick = { onChangeSearchQuery("") })
                 }
             }
 
@@ -471,6 +464,33 @@ fun SearchToolbar(
         isActionMode = false,
         scrollBehavior = scrollBehavior,
     )
+}
+
+private val TitleSearchButtonSize = 48.dp
+
+@Composable
+private fun SearchButton(onClick: () -> Unit) {
+    TooltipBox(
+        positionProvider = rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = {
+            PlainTooltip {
+                Text(stringResource(MR.strings.action_search))
+            }
+        },
+        state = rememberTooltipState(),
+        focusable = false,
+    ) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.appBarButtonSize(),
+            colors = appBarButtonColors(),
+        ) {
+            Icon(
+                MaterialSymbols.Rounded.Search,
+                contentDescription = stringResource(MR.strings.action_search),
+            )
+        }
+    }
 }
 
 @Composable
@@ -496,6 +516,7 @@ sealed interface AppBar {
         val iconTint: Color? = null,
         val onClick: () -> Unit,
         val enabled: Boolean = true,
+        val isActive: Boolean = false,
     ) : AppBarAction
 
     data class OverflowAction(

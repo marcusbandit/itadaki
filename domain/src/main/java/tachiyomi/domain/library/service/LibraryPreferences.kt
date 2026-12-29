@@ -118,6 +118,9 @@ class LibraryPreferences(
 
     val ratingBadge: Preference<Boolean> = preferenceStore.getBoolean("bandit_display_rating_badge", false)
 
+    /** Whether the card that goes on with the series last read is above the covers. */
+    val continueReadingCard: Preference<Boolean> = preferenceStore.getBoolean("bandit_display_continue_card", true)
+
     val newShowUpdatesCount: Preference<Boolean> = preferenceStore.getBoolean("library_show_updates_count", true)
     val newUpdatesCount: Preference<Int> = preferenceStore.getInt(
         Preference.appStateKey("library_unseen_updates_count"),

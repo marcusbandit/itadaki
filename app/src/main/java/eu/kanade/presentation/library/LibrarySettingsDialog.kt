@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,10 +19,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
+import eu.kanade.presentation.components.TabbedPages
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.library.LibrarySettingsViewModel
 import eu.kanade.tachiyomi.util.system.isReleaseBuildType
+import mihon.bandit.library.BaseSortItem
+import mihon.bandit.library.LibraryDisplayPage
+import mihon.bandit.library.SortItem
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Refresh
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.domain.category.model.Category
@@ -28,13 +35,12 @@ import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibrarySort
 import tachiyomi.domain.library.model.sort
 import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.manga.model.MangaCover
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.BaseSortItem
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.HeadingItem
 import tachiyomi.presentation.core.components.SettingsChipRow
 import tachiyomi.presentation.core.components.SliderItem
-import tachiyomi.presentation.core.components.SortItem
 import tachiyomi.presentation.core.components.TriStateItem
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -45,32 +51,70 @@ fun LibrarySettingsDialog(
     onDismissRequest: () -> Unit,
     viewModel: LibrarySettingsViewModel,
     category: Category?,
+    previewCover: MangaCover?,
 ) {
     TabbedDialog(
         onDismissRequest = onDismissRequest,
-        tabTitles = listOf(
-            stringResource(MR.strings.action_filter),
-            stringResource(MR.strings.action_sort),
-            stringResource(MR.strings.action_display),
-        ),
+        tabTitles = settingsTabTitles(),
     ) { page ->
-        Column(
-            modifier = Modifier
-                .padding(vertical = TabbedDialogPaddings.Vertical)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            when (page) {
-                0 -> FilterPage(
-                    viewModel = viewModel,
-                )
-                1 -> SortPage(
-                    category = category,
-                    viewModel = viewModel,
-                )
-                2 -> DisplayPage(
-                    viewModel = viewModel,
+        SettingsPage(page, viewModel, category, previewCover)
+    }
+}
+
+/** The pages of [LibrarySettingsDialog] to put beside the library. */
+@Composable
+fun LibrarySettingsPages(
+    onClose: () -> Unit,
+    viewModel: LibrarySettingsViewModel,
+    category: Category?,
+    previewCover: MangaCover?,
+) {
+    TabbedPages(
+        tabTitles = settingsTabTitles(),
+        besideTabs = {
+            IconButton(onClick = onClose) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Close,
+                    contentDescription = stringResource(MR.strings.action_close),
                 )
             }
+        },
+    ) { page ->
+        SettingsPage(page, viewModel, category, previewCover)
+    }
+}
+
+@Composable
+private fun settingsTabTitles() = listOf(
+    stringResource(MR.strings.action_sort),
+    stringResource(MR.strings.action_filter),
+    stringResource(MR.strings.action_display),
+)
+
+@Composable
+private fun SettingsPage(
+    page: Int,
+    viewModel: LibrarySettingsViewModel,
+    category: Category?,
+    previewCover: MangaCover?,
+) {
+    Column(
+        modifier = Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = TabbedDialogPaddings.Vertical),
+    ) {
+        when (page) {
+            0 -> SortPage(
+                category = category,
+                viewModel = viewModel,
+            )
+            1 -> FilterPage(
+                viewModel = viewModel,
+            )
+            2 -> LibraryDisplayPage(
+                preferences = viewModel.libraryPreferences,
+                previewCover = previewCover,
+            )
         }
     }
 }
@@ -228,6 +272,7 @@ private fun ColumnScope.SortPage(
     }
 }
 
+// Mihon's own, replaced by LibraryDisplayPage
 private val displayModes = listOf(
     MR.strings.action_display_grid to LibraryDisplayMode.CompactGrid,
     MR.strings.action_display_comfortable_grid to LibraryDisplayMode.ComfortableGrid,
