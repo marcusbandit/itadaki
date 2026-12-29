@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -437,8 +438,13 @@ private fun roundedSquare(roundness: Float) = object : Shape {
     }
 }
 
+/** A container colour that still reads as a shape on the sheet in light themes. */
 @Composable
-private fun UnselectedColor() = MaterialTheme.colorScheme.surfaceContainerHighest
+internal fun UnselectedColor() = lerp(
+    MaterialTheme.colorScheme.surfaceContainerHighest,
+    MaterialTheme.colorScheme.outlineVariant,
+    0.6f,
+)
 
 private val ShapeSize = 64.dp
 private val ShapeSpring = spring<Float>(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow)
