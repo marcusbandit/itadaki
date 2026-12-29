@@ -89,7 +89,7 @@ fun LibraryTab() {
     val isLoading = state.isLoading || isContinueReadingLoading()
     val isPanelOpen = isWide && state.dialog is LibraryViewModel.Dialog.SettingsSheet
     val settingsCategory = ReadingSection.settingsCategory(state.activeCategory, state.libraryData.categories)
-    val previewCover = state.libraryData.favorites.firstOrNull()?.libraryManga?.manga?.asMangaCover()
+    val previewCover = state.libraryData.shownFavorites.firstOrNull()?.libraryManga?.manga?.asMangaCover()
     val toggleSettings = { if (isPanelOpen) viewModel.closeDialog() else viewModel.showSettingsDialog() }
 
     val snackbarHostState = remember { SnackbarHostState() }

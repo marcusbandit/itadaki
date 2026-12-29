@@ -189,7 +189,7 @@ class LibraryViewModel(
                 sectionInputs.layout,
             )
             Library(
-                data = data,
+                data = data.copy(hiddenIds = sectionInputs.hiddenIds),
                 groupedFavorites = groupedFavorites.applySort(
                     favoritesById = data.favoritesById,
                     trackMap = data.tracksMap,
@@ -863,8 +863,10 @@ class LibraryViewModel(
         val favorites: List<LibraryItem> = emptyList(),
         val tracksMap: Map</* Manga */ Long, List<Track>> = emptyMap(),
         val loggedInTrackerIds: Set<Long> = emptySet(),
+        val hiddenIds: Set</* Manga */ Long> = emptySet(),
     ) {
         val favoritesById by lazy { favorites.associateBy { it.id } }
+        val shownFavorites by lazy { favorites.filterNot { it.id in hiddenIds } }
     }
 
     @Immutable
@@ -925,7 +927,7 @@ class LibraryViewModel(
                 !showMangaCount -> null
                 !showCategoryTabs -> getItemCountForCategory(category)
                 // Whole library count
-                else -> libraryData.favorites.size
+                else -> libraryData.shownFavorites.size
             }
             return LibraryToolbarTitle(title, count)
         }
