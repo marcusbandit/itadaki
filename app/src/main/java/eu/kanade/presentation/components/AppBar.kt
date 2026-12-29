@@ -59,6 +59,7 @@ import kotlinx.coroutines.flow.drop
 import mihon.bandit.ui.LocalAppBarTitleStyle
 import mihon.bandit.ui.LocalSideActions
 import mihon.bandit.ui.appBarButtonColors
+import mihon.bandit.ui.leaveEmptySearch
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Close
@@ -301,6 +302,7 @@ fun SearchToolbar(
     placeholderText: String? = null,
     onSearch: (String) -> Unit = {},
     onClickCloseSearch: () -> Unit = { onChangeSearchQuery(null) },
+    leavesWhenEmpty: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
@@ -311,15 +313,26 @@ fun SearchToolbar(
     val searchOpen by rememberUpdatedState(searchQuery != null)
     val hasSideActions = LocalSideActions.current != null
 
+    // What was typed comes back as [searchQuery] later, maybe after more was typed, which it must not undo
+    val typedQueries = remember { ArrayDeque<String>() }
     LaunchedEffect(searchFieldState) {
         snapshotFlow { searchFieldState.text.toString() }
             .drop(1)
-            .collect { if (searchOpen) currentOnChangeSearchQuery(it) }
+            .collect {
+                if (!searchOpen) return@collect
+                typedQueries += it
+                currentOnChangeSearchQuery(it)
+            }
     }
     LaunchedEffect(searchQuery) {
+        val isTyped = searchQuery in typedQueries
+        while (isTyped && typedQueries.removeFirst() != searchQuery) Unit
         when {
-            searchQuery == null -> searchFieldState.clearText()
-            searchQuery != searchFieldState.text.toString() -> {
+            searchQuery == null -> {
+                typedQueries.clear()
+                searchFieldState.clearText()
+            }
+            !isTyped && searchQuery != searchFieldState.text.toString() -> {
                 searchFieldState.setTextAndPlaceCursorAtEnd(searchQuery)
             }
         }
@@ -352,7 +365,11 @@ fun SearchToolbar(
                     .focusRequester(focusRequester)
                     .runOnEnterKeyPressed(action = searchAndClearFocus)
                     .showSoftKeyboard(remember { searchQuery.isEmpty() })
-                    .clearFocusOnSoftKeyboardHide(),
+                    .clearFocusOnSoftKeyboardHide()
+                    .leaveEmptySearch(
+                        isEmpty = { leavesWhenEmpty && searchFieldState.text.isEmpty() },
+                        onLeave = { onChangeSearchQuery(null) },
+                    ),
                 textStyle = MaterialTheme.typography.titleMedium.copy(
                     color = MaterialTheme.colorScheme.onBackground,
                     fontWeight = FontWeight.Normal,

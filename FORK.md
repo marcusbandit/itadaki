@@ -62,7 +62,10 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
   place in the queue. A new version of a chapter you had brings nothing new, so it doesn't notify, end
   a hiatus or move the next update check.
 - A card above the library's covers goes on with the series you last read, while it has something left to read. It
-  scrolls away with the covers, and makes way for search results once you type.
+  scrolls away with the covers, and makes way as soon as you search.
+- The library's search answers every letter at once, and the covers move straight to their new places. Search globally
+  comes after the results. An empty search in the library, History or Browse ends when you tap elsewhere, close the
+  keyboard or leave the tab.
 - Updates come in one card per day, with a series' new chapters in one row. The arrow lists them one by one. What you've
   read folds into one row at the end of its day, unless a filter is on. History has the same cards.
 - On phones the tab bar floats over the page, as wide as the screen, and taps that just miss it do nothing.

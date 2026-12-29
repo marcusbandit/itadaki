@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import dev.icerock.moko.resources.StringResource
 import kotlinx.coroutines.launch
 import mihon.bandit.ui.PageTabs
+import mihon.bandit.ui.endsEmptySearchOnPress
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -44,17 +45,20 @@ fun TabbedScreen(
                 searchEnabled = searchEnabled,
                 searchQuery = if (searchEnabled) searchQuery else null,
                 onChangeSearchQuery = onChangeSearchQuery,
+                leavesWhenEmpty = true,
                 actions = { AppBarActions(tab.actions) },
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { contentPadding ->
         Column(
-            modifier = Modifier.padding(
-                top = contentPadding.calculateTopPadding(),
-                start = contentPadding.calculateStartPadding(LocalLayoutDirection.current),
-                end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
-            ),
+            modifier = Modifier
+                .endsEmptySearchOnPress(searchQuery)
+                .padding(
+                    top = contentPadding.calculateTopPadding(),
+                    start = contentPadding.calculateStartPadding(LocalLayoutDirection.current),
+                    end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
+                ),
         ) {
             PageTabs(
                 titles = tabs.map { stringResource(it.titleRes) },

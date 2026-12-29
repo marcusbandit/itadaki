@@ -25,6 +25,7 @@ import mihon.bandit.library.CollapsingCard
 import mihon.bandit.library.KeepCurrentPage
 import mihon.bandit.library.ReadingSectionTabs
 import mihon.bandit.library.rememberCollapsingCardBehavior
+import mihon.bandit.ui.endsEmptySearchOnPress
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryManga
@@ -54,11 +55,13 @@ fun LibraryContent(
     getItemsForCategory: (Category) -> List<LibraryItem>,
 ) {
     Column(
-        modifier = Modifier.padding(
-            top = contentPadding.calculateTopPadding(),
-            start = contentPadding.calculateStartPadding(LocalLayoutDirection.current),
-            end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
-        ),
+        modifier = Modifier
+            .endsEmptySearchOnPress(searchQuery)
+            .padding(
+                top = contentPadding.calculateTopPadding(),
+                start = contentPadding.calculateStartPadding(LocalLayoutDirection.current),
+                end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
+            ),
     ) {
         val pagerState = rememberPagerState(currentPage) { categories.size }
         KeepCurrentPage(categories, pagerState)
@@ -67,9 +70,7 @@ fun LibraryContent(
         var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
 
         val cardScrollBehavior = rememberCollapsingCardBehavior(hasCard = continueCard != null)
-        if (continueCard != null) {
-            CollapsingCard(cardScrollBehavior, content = continueCard)
-        }
+        CollapsingCard(cardScrollBehavior, card = continueCard)
 
         if (showPageTabs && categories.isNotEmpty() && (categories.size > 1 || !categories.first().isSystemCategory)) {
             LaunchedEffect(categories) {

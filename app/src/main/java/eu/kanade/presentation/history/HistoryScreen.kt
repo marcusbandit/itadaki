@@ -26,6 +26,7 @@ import eu.kanade.tachiyomi.ui.history.HistoryViewModel
 import kotlinx.datetime.LocalDate
 import mihon.app.di.appGraph
 import mihon.bandit.ui.GroupHeader
+import mihon.bandit.ui.endsEmptySearchOnPress
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.DeleteSweep
 import tachiyomi.domain.history.model.HistoryWithRelations
@@ -53,6 +54,7 @@ fun HistoryScreen(
                 titleContent = { AppBarTitle(stringResource(MR.strings.history)) },
                 searchQuery = state.searchQuery,
                 onChangeSearchQuery = onSearchQueryChange,
+                leavesWhenEmpty = true,
                 actions = {
                     AppBarActions(
                         listOf(
@@ -86,6 +88,7 @@ fun HistoryScreen(
                 )
             } else {
                 HistoryScreenContent(
+                    modifier = Modifier.endsEmptySearchOnPress(state.searchQuery),
                     history = it,
                     contentPadding = contentPadding,
                     onClickCover = { history -> onClickCover(history.mangaId) },
@@ -106,6 +109,7 @@ private fun HistoryScreenContent(
     onClickResume: (HistoryWithRelations) -> Unit,
     onClickDelete: (HistoryWithRelations) -> Unit,
     onClickFavorite: (HistoryWithRelations) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val locale = LocalLocale.current
@@ -116,6 +120,7 @@ private fun HistoryScreenContent(
     }
 
     FastScrollLazyColumn(
+        modifier = modifier,
         contentPadding = contentPadding,
     ) {
         itemsIndexed(

@@ -31,7 +31,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -158,23 +157,14 @@ class LibraryViewModel(
     // Shared separately so search, selection and dialog changes still reach [state] before the
     // first query result
     private val library = combine(
-        searchQuery.debounce(0.25.seconds),
         getCategories.subscribe(),
         getFavoritesFlow(),
         combine(tracks, getTrackingFiltersFlow(), ::Pair),
         getLibraryItemPreferencesFlow(),
-    ) { searchQuery, categories, favorites, (tracksMap, trackingFilters), itemPreferences ->
+    ) { categories, favorites, (tracksMap, trackingFilters), itemPreferences ->
         val showSystemCategory = favorites.any { it.libraryManga.categories.contains(0) }
         val filteredFavorites = favorites
             .applyFilters(tracksMap, trackingFilters, itemPreferences)
-            .let { libraryItems ->
-                if (searchQuery.isNullOrEmpty()) {
-                    libraryItems
-                } else {
-                    val queryNode = QueryNode.from(searchQuery)
-                    libraryItems.filter { queryNode.matches(it) }
-                }
-            }
             .let { if (itemPreferences.ratingBadge) it.withRatings(tracksMap, trackingFilters.keys) else it }
 
         LibraryData(
@@ -213,8 +203,14 @@ class LibraryViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope + subscriberGate, SharingStarted.Eagerly, null)
 
+    // Apart from the rest of the library, so that a keystroke only filters what's already grouped and sorted
+    private val searchedLibrary = combine(library, searchQuery) { library, query ->
+        if (query.isNullOrEmpty()) library else library?.search(QueryNode.from(query))
+    }
+        .flowOn(Dispatchers.Default)
+
     val state: StateFlow<State> = combine(
-        library,
+        searchedLibrary,
         combine(searchQuery, selection, dialog, ::Triple),
         combine(activeCategoryIndex, displayPreferences, hasActiveFilters, ::Triple),
     ) { library, (searchQuery, selection, dialog), (activeCategoryIndex, display, hasActiveFilters) ->
@@ -244,7 +240,12 @@ class LibraryViewModel(
         val data: LibraryData,
         val groupedFavorites: Map<Category, List</* LibraryItem */ Long>>,
         val startPage: Int,
-    )
+    ) {
+        fun search(query: QueryNode): Library {
+            val matches = data.favorites.filter { query.matches(it) }.mapTo(HashSet()) { it.id }
+            return copy(groupedFavorites = groupedFavorites.mapValues { (_, ids) -> ids.filter { it in matches } })
+        }
+    }
 
     private fun List<LibraryItem>.applyFilters(
         trackMap: Map<Long, List<Track>>,
