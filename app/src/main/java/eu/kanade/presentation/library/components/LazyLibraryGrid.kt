@@ -44,7 +44,7 @@ internal fun LazyGridScope.globalSearchItem(
             contentType = { "library_global_search_item" },
         ) {
             GlobalSearchItem(
-                modifier = glide(),
+                modifier = Modifier.glide(this),
                 searchQuery = searchQuery,
                 onClick = onGlobalSearchClicked,
             )

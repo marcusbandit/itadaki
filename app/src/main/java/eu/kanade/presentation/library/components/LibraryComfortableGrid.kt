@@ -39,7 +39,7 @@ internal fun LibraryComfortableGrid(
         ) { libraryItem ->
             val manga = libraryItem.libraryManga.manga
             MangaComfortableGridItem(
-                modifier = glide(),
+                modifier = Modifier.glide(this),
                 isSelected = manga.id in selection,
                 title = manga.title,
                 coverData = MangaCover(

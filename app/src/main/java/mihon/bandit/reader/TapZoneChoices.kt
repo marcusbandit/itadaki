@@ -122,7 +122,7 @@ private fun TapZoneDrawing(
     val onForward = MaterialTheme.colorScheme.onPrimary
     val backward = MaterialTheme.colorScheme.tertiary
     val onBackward = MaterialTheme.colorScheme.onTertiary
-    val menu = UnselectedColor()
+    val menu = unselectedColor()
     Box(
         modifier = Modifier
             .widthIn(max = 56.dp)

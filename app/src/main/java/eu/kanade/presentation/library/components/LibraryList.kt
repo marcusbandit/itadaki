@@ -41,7 +41,7 @@ internal fun LibraryList(
         ) { libraryItem ->
             val manga = libraryItem.libraryManga.manga
             MangaListItem(
-                modifier = glide(),
+                modifier = Modifier.glide(this),
                 isSelected = manga.id in selection,
                 title = manga.title,
                 coverData = MangaCover(
@@ -73,7 +73,7 @@ internal fun LibraryList(
         if (!searchQuery.isNullOrEmpty()) {
             item(key = "library_global_search_item") {
                 GlobalSearchItem(
-                    modifier = glide().fillMaxWidth(),
+                    modifier = Modifier.glide(this).fillMaxWidth(),
                     searchQuery = searchQuery,
                     onClick = onGlobalSearchClicked,
                 )

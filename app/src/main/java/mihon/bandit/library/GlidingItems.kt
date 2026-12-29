@@ -15,22 +15,28 @@ import androidx.compose.ui.Modifier
 
 /** Moves a cover straight to its new spot when the covers around it come, go or change order. */
 @Composable
-internal fun LazyGridItemScope.glide(): Modifier = with(MaterialTheme.motionScheme) {
-    Modifier.animateItem(
-        fadeInSpec = fastEffectsSpec(),
-        placementSpec = defaultSpatialSpec(),
-        fadeOutSpec = fastEffectsSpec(),
-    )
+internal fun Modifier.glide(scope: LazyGridItemScope): Modifier {
+    val motion = MaterialTheme.motionScheme
+    return with(scope) {
+        animateItem(
+            fadeInSpec = motion.fastEffectsSpec(),
+            placementSpec = motion.defaultSpatialSpec(),
+            fadeOutSpec = motion.fastEffectsSpec(),
+        )
+    }
 }
 
 /** The same as the grid's [glide] for the library's list. */
 @Composable
-internal fun LazyItemScope.glide(): Modifier = with(MaterialTheme.motionScheme) {
-    Modifier.animateItem(
-        fadeInSpec = fastEffectsSpec(),
-        placementSpec = defaultSpatialSpec(),
-        fadeOutSpec = fastEffectsSpec(),
-    )
+internal fun Modifier.glide(scope: LazyItemScope): Modifier {
+    val motion = MaterialTheme.motionScheme
+    return with(scope) {
+        animateItem(
+            fadeInSpec = motion.fastEffectsSpec(),
+            placementSpec = motion.defaultSpatialSpec(),
+            fadeOutSpec = motion.fastEffectsSpec(),
+        )
+    }
 }
 
 @Composable

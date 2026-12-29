@@ -85,7 +85,7 @@ fun ReadingModeChoices(selected: ReadingMode, onSelect: (ReadingMode) -> Unit) {
             ) { interactionSource ->
                 val roundness by animateFloatAsState(if (mode == selected) 1f else 0f, ShapeSpring)
                 val color by animateColorAsState(
-                    if (mode == selected) MaterialTheme.colorScheme.primary else UnselectedColor(),
+                    if (mode == selected) MaterialTheme.colorScheme.primary else unselectedColor(),
                 )
                 ShapeBox(
                     modifier = Modifier
@@ -191,7 +191,7 @@ private fun RowScope.PhoneShapeChoice(
             if (selected) 15.dp else 10.dp,
             spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
         )
-        val color by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else UnselectedColor())
+        val color by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else unselectedColor())
         val lockAlpha by animateFloatAsState(if (selected && choice.locked) 1f else 0f)
         Box(modifier = Modifier.height(ShapeSize), contentAlignment = Alignment.Center) {
             Box(
@@ -223,7 +223,7 @@ private fun CookieChoice(
     interactionSource: MutableInteractionSource,
 ) {
     val progress by animateFloatAsState(if (selected) 1f else 0f, ShapeSpring)
-    val color by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else UnselectedColor())
+    val color by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else unselectedColor())
     Box(
         modifier = Modifier
             .size(ShapeSize)
@@ -440,7 +440,7 @@ private fun roundedSquare(roundness: Float) = object : Shape {
 
 /** A container colour that still reads as a shape on the sheet in light themes. */
 @Composable
-internal fun UnselectedColor() = lerp(
+internal fun unselectedColor() = lerp(
     MaterialTheme.colorScheme.surfaceContainerHighest,
     MaterialTheme.colorScheme.outlineVariant,
     0.6f,

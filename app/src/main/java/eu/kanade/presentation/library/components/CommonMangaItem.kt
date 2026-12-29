@@ -79,6 +79,7 @@ fun MangaCompactGridItem(
     coverData: MangaCoverModel,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     title: String? = null,
     onClickContinueReading: (() -> Unit)? = null,
@@ -86,7 +87,6 @@ fun MangaCompactGridItem(
     coverBadgeStart: @Composable (RowScope.() -> Unit)? = null,
     coverBadgeEnd: @Composable (RowScope.() -> Unit)? = null,
     coverBadgeBottom: @Composable (RowScope.() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     val openCover = rememberCoverOpener(coverData, title)
     GridItemSelectable(
@@ -200,6 +200,7 @@ fun MangaComfortableGridItem(
     title: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     titleMaxLines: Int = 2,
     coverAlpha: Float = 1f,
@@ -207,7 +208,6 @@ fun MangaComfortableGridItem(
     coverBadgeEnd: (@Composable RowScope.() -> Unit)? = null,
     coverBadgeBottom: (@Composable RowScope.() -> Unit)? = null,
     onClickContinueReading: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     val openCover = rememberCoverOpener(coverData, title)
     GridItemSelectable(
@@ -418,10 +418,10 @@ fun MangaListItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     badge: @Composable (RowScope.() -> Unit),
+    modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     coverAlpha: Float = 1f,
     onClickContinueReading: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier
