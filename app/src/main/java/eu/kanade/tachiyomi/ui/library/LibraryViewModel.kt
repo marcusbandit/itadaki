@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -45,6 +46,8 @@ import kotlinx.coroutines.withContext
 import mihon.bandit.chapter.chapterFilter
 import mihon.bandit.chapter.pickedChapters
 import mihon.bandit.library.ReadingSections
+import mihon.bandit.library.UpNextDefault
+import mihon.bandit.library.upNextDate
 import mihon.core.common.utils.mutate
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.library.model.search.QueryNode
@@ -100,6 +103,7 @@ class LibraryViewModel(
     private val downloadCache: DownloadCache,
     private val trackerManager: TrackerManager,
     private val readingSections: ReadingSections,
+    private val upNextDefault: UpNextDefault,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -137,10 +141,15 @@ class LibraryViewModel(
     }
         .distinctUntilChanged()
 
-    // Tracks are only used by tracker filters and the tracker score sort, and loading every track is slow on
-    // large libraries
-    private val tracks = combine(getCategories.subscribe(), getTrackingFiltersFlow()) { categories, trackingFilters ->
-        trackingFilters.values.any { it != TriState.DISABLED } ||
+    // Tracks are only used by tracker filters, the tracker score sort and the rating badge, and loading every track is
+    // slow on large libraries
+    private val tracks = combine(
+        getCategories.subscribe(),
+        getTrackingFiltersFlow(),
+        libraryPreferences.ratingBadge.changes(),
+    ) { categories, trackingFilters, showRatings ->
+        showRatings ||
+            trackingFilters.values.any { it != TriState.DISABLED } ||
             categories.any { it.sort.type == LibrarySort.Type.TrackerMean }
     }
         .distinctUntilChanged()
@@ -166,6 +175,7 @@ class LibraryViewModel(
                     libraryItems.filter { queryNode.matches(it) }
                 }
             }
+            .let { if (itemPreferences.ratingBadge) it.withRatings(tracksMap, trackingFilters.keys) else it }
 
         LibraryData(
             isInitialized = true,
@@ -179,7 +189,7 @@ class LibraryViewModel(
         .distinctUntilChanged()
         .combine(readingSections.subscribe()) { data, sectionInputs ->
             val sections = readingSections.group(data.favorites, sectionInputs, data.categories)
-            val ownCategories = readingSections.withoutStatusCategories(data.categories)
+            val ownCategories = readingSections.withoutSectionCategories(data.categories)
             val (hiddenFavorites, shownFavorites) = data.favorites.partition { it.id in sectionInputs.hiddenIds }
             // An empty default category would give away that its entries are hidden
             val showSystemCategory = data.showSystemCategory &&
@@ -190,11 +200,16 @@ class LibraryViewModel(
             )
             Library(
                 data = data,
-                groupedFavorites = groupedFavorites
-                    .applySort(data.favoritesById, data.tracksMap, data.loggedInTrackerIds),
+                groupedFavorites = groupedFavorites.applySort(
+                    favoritesById = data.favoritesById,
+                    trackMap = data.tracksMap,
+                    loggedInTrackerIds = data.loggedInTrackerIds,
+                    setAsideIds = readingSections.setAsideIds(sections),
+                ),
                 startPage = sectionInputs.layout.startPage(groupedFavorites.keys),
             )
         }
+        .onStart { upNextDefault.setOnce() }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope + subscriberGate, SharingStarted.Eagerly, null)
 
@@ -301,6 +316,20 @@ class LibraryViewModel(
         }
     }
 
+    private fun List<LibraryItem>.withRatings(
+        tracksMap: Map<Long, List<Track>>,
+        loggedInTrackerIds: Set<Long>,
+    ): List<LibraryItem> {
+        val trackers = trackerManager.getAll(loggedInTrackerIds).associateBy { it.id }
+        return map { item ->
+            val rating = tracksMap[item.id]?.firstNotNullOfOrNull { track ->
+                if (track.score > 0) trackers[track.trackerId]?.displayScore(track) else null
+            }
+            // The badge has a star of its own
+            if (rating == null) item else item.copy(badges = item.badges.copy(rating = rating.removeSuffix(" ★")))
+        }
+    }
+
     private fun isUncategorized(item: LibraryItem): Boolean = 0L in item.libraryManga.categories
 
     private fun List<LibraryItem>.applyGrouping(
@@ -321,6 +350,7 @@ class LibraryViewModel(
         favoritesById: Map<Long, LibraryItem>,
         trackMap: Map<Long, List<Track>>,
         loggedInTrackerIds: Set<Long>,
+        setAsideIds: Set</* Manga */ Long>,
     ): Map<Category, List</* LibraryItem */ Long>> {
         // The collator already ignores case, and lowercasing on every comparison is slow on large libraries
         val sortAlphabetically: (LibraryItem, LibraryItem) -> Int = { manga1, manga2 ->
@@ -339,6 +369,10 @@ class LibraryViewModel(
                             .average()
                 }
             }
+        }
+
+        val upNextDates by lazy {
+            favoritesById.mapValues { (id, item) -> item.libraryManga.upNextDate(isSetAside = id in setAsideIds) }
         }
 
         fun LibrarySort.comparator(): Comparator<LibraryItem> = Comparator { manga1, manga2 ->
@@ -376,6 +410,9 @@ class LibraryViewModel(
                     val item2Score = trackerScores[manga2.id] ?: defaultTrackerScoreSortValue
                     item1Score.compareTo(item2Score)
                 }
+                LibrarySort.Type.UpNext -> {
+                    compareValues(upNextDates[manga1.id], upNextDates[manga2.id])
+                }
                 LibrarySort.Type.Random -> {
                     error("Why Are We Still Here? Just To Suffer?")
                 }
@@ -412,6 +449,7 @@ class LibraryViewModel(
             libraryPreferences.filterBookmarked.changes(),
             libraryPreferences.filterCompleted.changes(),
             libraryPreferences.filterIntervalCustom.changes(),
+            libraryPreferences.ratingBadge.changes(),
         ) {
             ItemPreferences(
                 downloadBadge = it[0] as Boolean,
@@ -426,6 +464,7 @@ class LibraryViewModel(
                 filterBookmarked = it[9] as TriState,
                 filterCompleted = it[10] as TriState,
                 filterIntervalCustom = it[11] as TriState,
+                ratingBadge = it[12] as Boolean,
             )
         }
     }
@@ -812,6 +851,7 @@ class LibraryViewModel(
         val filterBookmarked: TriState,
         val filterCompleted: TriState,
         val filterIntervalCustom: TriState,
+        val ratingBadge: Boolean,
     )
 
     @Immutable

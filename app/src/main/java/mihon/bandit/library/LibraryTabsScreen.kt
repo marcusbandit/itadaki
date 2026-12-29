@@ -220,7 +220,7 @@ private fun LibraryTabsContent(
                 }
             }
             items(
-                items = state.statusCategories,
+                items = state.replacedCategories,
                 key = { "status-category-${it.id}" },
             ) { category ->
                 StatusCategoryItem(

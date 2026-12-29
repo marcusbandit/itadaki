@@ -1,5 +1,6 @@
 package tachiyomi.domain.library.model
 
+import mihon.bandit.chapter.UnreadArrivals
 import tachiyomi.domain.manga.model.Manga
 import kotlin.time.Instant
 
@@ -12,6 +13,7 @@ data class LibraryManga(
     val latestUpload: Instant?,
     val chapterFetchedAt: Instant?,
     val lastRead: Instant?,
+    val unreadArrivals: UnreadArrivals? = null,
 ) {
     val id: Long = manga.id
 

@@ -178,6 +178,7 @@ class UpdateVersionsTest {
             read = read,
             bookmark = bookmark,
             lastPageRead = lastPageRead,
+            fetchedAt = today,
         )
 
     private fun update(

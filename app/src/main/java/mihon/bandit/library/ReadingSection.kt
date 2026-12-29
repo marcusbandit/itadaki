@@ -19,12 +19,14 @@ enum class ReadingStatus(val label: StringResource) {
  * like any category.
  */
 enum class ReadingSection(val categoryId: Long, val status: ReadingStatus?) {
+    /** Every series but the hidden ones, whatever other section it's in. */
+    All(-109L, null),
     CaughtUp(-101L, ReadingStatus.Reading),
     Behind(-102L, ReadingStatus.Reading),
-    PlanToRead(-103L, ReadingStatus.PlanToRead),
-    Completed(-104L, ReadingStatus.Completed),
     OnHold(-105L, ReadingStatus.OnHold),
     Hiatus(-106L, ReadingStatus.OnHold),
+    PlanToRead(-103L, ReadingStatus.PlanToRead),
+    Completed(-104L, ReadingStatus.Completed),
     Dropped(-107L, ReadingStatus.Dropped),
 
     /** Series in no other section or category. Unlike the rest, it only shows in incognito mode. */

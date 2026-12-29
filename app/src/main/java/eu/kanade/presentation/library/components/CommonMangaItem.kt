@@ -85,6 +85,7 @@ fun MangaCompactGridItem(
     coverAlpha: Float = 1f,
     coverBadgeStart: @Composable (RowScope.() -> Unit)? = null,
     coverBadgeEnd: @Composable (RowScope.() -> Unit)? = null,
+    coverBadgeBottom: @Composable (RowScope.() -> Unit)? = null,
 ) {
     val openCover = rememberCoverOpener(coverData, title)
     GridItemSelectable(
@@ -107,10 +108,12 @@ fun MangaCompactGridItem(
             },
             badgesStart = coverBadgeStart,
             badgesEnd = coverBadgeEnd,
+            badgesBottom = coverBadgeBottom.takeIf { title == null },
             content = {
                 if (title != null) {
                     CoverTextOverlay(
                         title = title,
+                        badges = coverBadgeBottom,
                         onClickContinueReading = onClickContinueReading,
                     )
                 } else if (onClickContinueReading != null) {
@@ -134,6 +137,7 @@ fun MangaCompactGridItem(
 @Composable
 private fun BoxScope.CoverTextOverlay(
     title: String,
+    badges: @Composable (RowScope.() -> Unit)?,
     onClickContinueReading: (() -> Unit)? = null,
 ) {
     Box(
@@ -153,20 +157,24 @@ private fun BoxScope.CoverTextOverlay(
         modifier = Modifier.align(Alignment.BottomStart),
         verticalAlignment = Alignment.Bottom,
     ) {
-        GridItemTitle(
+        Column(
             modifier = Modifier
                 .weight(1f)
                 .padding(8.dp),
-            title = title,
-            style = MaterialTheme.typography.titleSmall.copy(
-                color = Color.White,
-                shadow = Shadow(
-                    color = Color.Black,
-                    blurRadius = 4f,
+        ) {
+            if (badges != null) BadgeGroup(content = badges)
+            GridItemTitle(
+                title = title,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    color = Color.White,
+                    shadow = Shadow(
+                        color = Color.Black,
+                        blurRadius = 4f,
+                    ),
                 ),
-            ),
-            minLines = 1,
-        )
+                minLines = 1,
+            )
+        }
         if (onClickContinueReading != null) {
             ContinueReadingButton(
                 size = ContinueReadingButtonSizeSmall,
@@ -195,6 +203,7 @@ fun MangaComfortableGridItem(
     coverAlpha: Float = 1f,
     coverBadgeStart: (@Composable RowScope.() -> Unit)? = null,
     coverBadgeEnd: (@Composable RowScope.() -> Unit)? = null,
+    coverBadgeBottom: (@Composable RowScope.() -> Unit)? = null,
     onClickContinueReading: (() -> Unit)? = null,
 ) {
     val openCover = rememberCoverOpener(coverData, title)
@@ -219,6 +228,7 @@ fun MangaComfortableGridItem(
                 },
                 badgesStart = coverBadgeStart,
                 badgesEnd = coverBadgeEnd,
+                badgesBottom = coverBadgeBottom,
                 content = {
                     if (onClickContinueReading != null) {
                         ContinueReadingButton(
@@ -252,6 +262,7 @@ private fun MangaGridCover(
     cover: @Composable BoxScope.() -> Unit = {},
     badgesStart: (@Composable RowScope.() -> Unit)? = null,
     badgesEnd: (@Composable RowScope.() -> Unit)? = null,
+    badgesBottom: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable (BoxScope.() -> Unit)? = null,
 ) {
     Box(
@@ -276,6 +287,15 @@ private fun MangaGridCover(
                     .padding(8.dp)
                     .align(Alignment.TopEnd),
                 content = badgesEnd,
+            )
+        }
+
+        if (badgesBottom != null) {
+            BadgeGroup(
+                modifier = Modifier
+                    .padding(8.dp)
+                    .align(Alignment.BottomStart),
+                content = badgesBottom,
             )
         }
     }

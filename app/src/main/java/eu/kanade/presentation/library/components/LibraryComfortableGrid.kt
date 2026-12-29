@@ -53,6 +53,9 @@ internal fun LibraryComfortableGrid(
                 coverBadgeEnd = {
                     UnreadBadge(count = libraryItem.badges.unreadCount)
                 },
+                coverBadgeBottom = {
+                    RatingBadge(rating = libraryItem.badges.rating)
+                },
                 onLongClick = { onLongClick(libraryItem.libraryManga) },
                 onClick = { onClick(libraryItem.libraryManga) },
                 onClickContinueReading = if (onClickContinueReading != null && libraryItem.unreadCount > 0) {

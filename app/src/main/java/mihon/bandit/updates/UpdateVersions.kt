@@ -25,7 +25,7 @@ internal fun List<UpdatesItem>.mergeVersions(
     },
 ): List<UpdatesItem> {
     val versionsById = candidates.versions.associateBy { it.key.id }
-    val chaptersBySeries = candidates.chaptersBySeries()
+    val chaptersBySeries = candidates.chaptersBySeries
     val chapterOf = chaptersBySeries.values.flatten()
         .flatMap { chapter -> chapter.map { it.key.id to chapter } }
         .toMap()

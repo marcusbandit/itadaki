@@ -41,13 +41,13 @@ class LibraryTabsViewModel(
         layoutStore.changes(),
         hiddenManga.incognito,
     ) { categories, layout, incognito ->
-        val (statusCategories, ownCategories) = readingSections.statusCategoryIds(categories)
+        val (replacedCategories, ownCategories) = readingSections.sectionCategoryIds(categories)
             .let { ids -> categories.partition { it.id in ids } }
         val allTabs = layout.tabs(readingSections.sectionCategories(categories) + ownCategories)
         State(
             tabs = allTabs.filter { incognito || it.categories.first().id != ReadingSection.Hidden.categoryId },
             allTabs = allTabs,
-            statusCategories = statusCategories,
+            replacedCategories = replacedCategories,
             start = layout.start,
         )
     }
@@ -81,12 +81,12 @@ class LibraryTabsViewModel(
 
     /**
      * @property allTabs [tabs] and, outside incognito mode, Hidden, whose place is kept without showing it.
-     * @property statusCategories the reader's categories named like a status, which have no tab of their own.
+     * @property replacedCategories the reader's categories that a section stands in for, which have no tab of their own.
      */
     data class State(
         val tabs: List<LibraryTab>,
         val allTabs: List<LibraryTab>,
-        val statusCategories: List<Category>,
+        val replacedCategories: List<Category>,
         val start: String,
     )
 }

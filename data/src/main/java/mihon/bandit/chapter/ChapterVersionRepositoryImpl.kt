@@ -32,6 +32,13 @@ class ChapterVersionRepositoryImpl(
         return VersionCandidates(versions, between)
     }
 
+    override suspend fun getLoneUnreadArrivals(mangaIds: Collection<Long>): Map<Long, UnreadArrivals> {
+        return database.chapterVersionsQueries
+            .loneUnreadArrivals(mangaIds) { mangaId, first, last -> mangaId to UnreadArrivals(first, last) }
+            .awaitAsList()
+            .toMap()
+    }
+
     override suspend fun getLibraryFingerprints(): Map<Long, SeriesFingerprint> {
         return database.chapterVersionsQueries
             .libraryFingerprints { mangaId, lastUpdate, chapters, readMix, listMix, excluded ->
@@ -75,6 +82,7 @@ class ChapterVersionRepositoryImpl(
         userRead: Boolean,
         userBookmark: Boolean,
         userLastPageRead: Int,
+        stateDateFetch: Instant,
         remoteName: String,
         remoteUrl: String,
     ): Pair<ChapterVersion, VersionFiles> {
@@ -89,6 +97,7 @@ class ChapterVersionRepositoryImpl(
             userRead = userRead,
             userBookmark = userBookmark,
             userLastPageRead = userLastPageRead,
+            stateDateFetch = stateDateFetch,
         )
         return version to VersionFiles(name = remoteName, scanlator = remoteScanlators.toScanlator(), url = remoteUrl)
     }
@@ -104,6 +113,7 @@ class ChapterVersionRepositoryImpl(
         userRead: Boolean,
         userBookmark: Boolean,
         userLastPageRead: Int,
+        stateDateFetch: Instant,
     ): ChapterVersion = ChapterVersion(
         mangaId = mangaId,
         key = VersionKey(
@@ -117,5 +127,6 @@ class ChapterVersionRepositoryImpl(
         read = userRead,
         bookmark = userBookmark,
         lastPageRead = userLastPageRead.toLong(),
+        fetchedAt = stateDateFetch,
     )
 }

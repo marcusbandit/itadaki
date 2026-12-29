@@ -5,11 +5,11 @@
 libraryVersions:
 SELECT
     V.id, V.manga_id, V.remote_number, V.remote_volume, V.remote_language, V.remote_scanlators, V.remote_order,
-    V.user_read, V.user_bookmark, V.user_last_page_read
+    V.user_read, V.user_bookmark, V.user_last_page_read, V.state_date_fetch
 FROM (
     SELECT
         C.id, C.manga_id, C.remote_number, C.remote_volume, C.remote_language, C.remote_scanlators, C.remote_order,
-        C.user_read, C.user_bookmark, C.user_last_page_read,
+        C.user_read, C.user_bookmark, C.user_last_page_read, C.state_date_fetch,
         count(*) OVER (PARTITION BY C.manga_id, CAST(C.remote_number AS INTEGER)) AS whole_count
     FROM chapter C
     WHERE C.manga_id IN :mangaIds
@@ -27,16 +27,46 @@ FROM (
 ) AS V
 WHERE V.whole_count > 1;
 
+-- When the first and the last of the unread chapters arrived that libraryVersions leaves out, the ones that share their
+-- whole number with no other
+loneUnreadArrivals:
+SELECT V.manga_id, min(V.state_date_fetch) AS first_fetch, max(V.state_date_fetch) AS last_fetch
+FROM (
+    SELECT
+        C.manga_id, C.user_read, C.state_date_fetch,
+        coalesce(C.remote_number GLOB '[0-9]*', 0) AS is_numbered,
+        count(*) OVER (
+            PARTITION BY C.manga_id, coalesce(C.remote_number GLOB '[0-9]*', 0), CAST(C.remote_number AS INTEGER)
+        ) AS whole_count
+    FROM chapter C
+    WHERE C.manga_id IN :mangaIds
+    AND (
+        NOT EXISTS (SELECT 1 FROM excluded_scanlator X WHERE X.manga_id = C.manga_id)
+        OR EXISTS (
+            SELECT 1
+            FROM chapter EC
+            JOIN json_each(iif(json_array_length(EC.remote_scanlators) = 0, '[""]', EC.remote_scanlators)) S
+            WHERE EC.id = C.id
+            AND S.value NOT IN (SELECT scanlator FROM excluded_scanlator X WHERE X.manga_id = EC.manga_id)
+        )
+    )
+) AS V
+WHERE V.user_read = 0
+AND (V.is_numbered = 0 OR V.whole_count = 1)
+GROUP BY V.manga_id;
+
 -- Chapters that share a whole number with another and with a chapter updatesView lists as uploaded after :after,
 -- without the excluded scanlators' ones
 versionsOfUpdates:
 SELECT
     V.id, V.manga_id, V.remote_number, V.remote_volume, V.remote_language, V.remote_scanlators, V.remote_order,
-    V.user_read, V.user_bookmark, V.user_last_page_read, V.remote_name, V.remote_url
+    V.user_read, V.user_bookmark, V.user_last_page_read, V.state_date_fetch,
+    V.remote_name, V.remote_url
 FROM (
     SELECT
         C.id, C.manga_id, C.remote_number, C.remote_volume, C.remote_language, C.remote_scanlators, C.remote_order,
-        C.user_read, C.user_bookmark, C.user_last_page_read, C.remote_name, C.remote_url,
+        C.user_read, C.user_bookmark, C.user_last_page_read, C.state_date_fetch,
+        C.remote_name, C.remote_url,
         count(*) OVER (PARTITION BY C.manga_id, CAST(C.remote_number AS INTEGER)) AS whole_count,
         max(C.state_date_fetch > M.user_favorite_at AND C.remote_date_upload > :after)
             OVER (PARTITION BY C.manga_id, CAST(C.remote_number AS INTEGER)) AS has_update

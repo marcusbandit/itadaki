@@ -3,6 +3,7 @@ package mihon.bandit.chapter
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import kotlin.random.Random
+import kotlin.time.Instant
 
 class VersionCountsFileTest {
 
@@ -16,6 +17,7 @@ class VersionCountsFileTest {
                 excluded = 99,
             ),
             ExtraVersions(total = 3, read = 2),
+            UnreadArrivals(first = Instant.fromEpochMilliseconds(5), last = Instant.fromEpochMilliseconds(9)),
         ),
         8L to CountedSeries(
             SeriesFingerprint(chapters = 0, readMix = 0, listMix = 0, lastUpdate = 0, excluded = 0),
@@ -42,8 +44,8 @@ class VersionCountsFileTest {
     fun `a file from another format reads as no counts`() {
         val saved = encodeVersionCounts(counts)
         // The format comes first, as a big-endian int
-        saved[3] shouldBe 1.toByte()
-        saved[3] = 2
+        saved[3] shouldBe 2.toByte()
+        saved[3] = 1
 
         decodeVersionCounts(saved) shouldBe emptyMap()
     }

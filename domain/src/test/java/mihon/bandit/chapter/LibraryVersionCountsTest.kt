@@ -9,10 +9,14 @@ import org.junit.jupiter.api.Test
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.model.Manga
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 class LibraryVersionCountsTest {
 
-    private val repository = mockk<ChapterVersionRepository>()
+    private val repository = mockk<ChapterVersionRepository> {
+        coEvery { getLoneUnreadArrivals(any()) } returns emptyMap()
+    }
     private val store = SavedInMemory()
     private val counts = LibraryVersionCounts(repository, store)
 
@@ -64,6 +68,19 @@ class LibraryVersionCountsTest {
 
         counts.countOnce(library) shouldBe listOf(series(1, total = 2, read = 1), series(2, total = 4, read = 0))
         coVerify(exactly = 1) { val _ = repository.getLibraryVersions(any()) }
+    }
+
+    @Test
+    fun `tells when unread chapters arrived, with several versions or one`() = runTest {
+        val day = Instant.fromEpochSeconds(1_700_000_000)
+        val lone = UnreadArrivals(first = day, last = day + 2.days)
+        val unread = listOf(harbor, vellum).map { it.copy(read = false, fetchedAt = day + 5.days) }
+        coEvery { repository.getLibraryFingerprints() } returns mapOf(1L to first, 2L to first)
+        coEvery { repository.getLibraryVersions(setOf(1L, 2L)) } returns VersionCandidates(unread)
+        coEvery { repository.getLoneUnreadArrivals(setOf(1L, 2L)) } returns mapOf(1L to lone, 2L to lone)
+
+        counts.countOnce(library).map { it.unreadArrivals } shouldBe
+            listOf(UnreadArrivals(first = day, last = day + 5.days), lone)
     }
 
     @Test

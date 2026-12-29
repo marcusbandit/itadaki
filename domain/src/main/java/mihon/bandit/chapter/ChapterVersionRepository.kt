@@ -8,6 +8,9 @@ interface ChapterVersionRepository {
     /** The entries of these library series that can be versions of another, minus the excluded scanlators' ones. */
     suspend fun getLibraryVersions(mangaIds: Collection<Long>): VersionCandidates
 
+    /** The unread arrivals of these library series among the entries [getLibraryVersions] leaves out, by series. */
+    suspend fun getLoneUnreadArrivals(mangaIds: Collection<Long>): Map</* Manga */ Long, UnreadArrivals>
+
     /** Each library series' [SeriesFingerprint] by its id. */
     suspend fun getLibraryFingerprints(): Map<Long, SeriesFingerprint>
 

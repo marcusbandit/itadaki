@@ -25,11 +25,11 @@ class LibraryVersionCounts(
     suspend fun countOnce(library: List<LibraryManga>): List<LibraryManga> {
         val counts = currentCounts()
         return library.map { libraryManga ->
-            val extra = counts[libraryManga.id]?.extra
-            if (extra == null || extra.total == 0L) return@map libraryManga
+            val counted = counts[libraryManga.id] ?: return@map libraryManga
             libraryManga.copy(
-                totalChapters = libraryManga.totalChapters - extra.total,
-                readCount = libraryManga.readCount - extra.read,
+                totalChapters = libraryManga.totalChapters - counted.extra.total,
+                readCount = libraryManga.readCount - counted.extra.read,
+                unreadArrivals = counted.unread,
             )
         }
     }
@@ -49,21 +49,25 @@ class LibraryVersionCounts(
     private suspend fun countsFor(fingerprints: Map<Long, SeriesFingerprint>): Map<Long, CountedSeries> {
         val known = counted ?: store.load()
         val changed = fingerprints.filter { (mangaId, fingerprint) -> known[mangaId]?.fingerprint != fingerprint }.keys
-        val recounted = if (changed.isEmpty()) {
-            emptyMap()
-        } else {
-            repository.getLibraryVersions(changed).extraVersionsBySeries()
-        }
-        val counts = fingerprints.mapValues { (mangaId, fingerprint) ->
-            if (mangaId in changed) {
-                CountedSeries(fingerprint, recounted[mangaId] ?: ExtraVersions(total = 0, read = 0))
-            } else {
-                known.getValue(mangaId)
-            }
-        }
+        val recounted = if (changed.isEmpty()) emptyMap() else recount(fingerprints.filterKeys { it in changed })
+        val counts = fingerprints.mapValues { (mangaId) -> recounted[mangaId] ?: known.getValue(mangaId) }
         counted = counts
         if (counts != known) store.save(counts)
         return counts
+    }
+
+    private suspend fun recount(fingerprints: Map<Long, SeriesFingerprint>): Map<Long, CountedSeries> {
+        val candidates = repository.getLibraryVersions(fingerprints.keys)
+        val extra = candidates.extraVersionsBySeries()
+        val unread = candidates.unreadArrivalsBySeries()
+        val loneUnread = repository.getLoneUnreadArrivals(fingerprints.keys)
+        return fingerprints.mapValues { (mangaId, fingerprint) ->
+            CountedSeries(
+                fingerprint = fingerprint,
+                extra = extra[mangaId] ?: ExtraVersions(total = 0, read = 0),
+                unread = unread[mangaId]?.plus(loneUnread[mangaId]) ?: loneUnread[mangaId],
+            )
+        }
     }
 }
 
@@ -83,7 +87,12 @@ data class SeriesFingerprint(
     val excluded: Int,
 )
 
-data class CountedSeries(val fingerprint: SeriesFingerprint, val extra: ExtraVersions)
+/** @property unread null when no chapter is unread. */
+data class CountedSeries(
+    val fingerprint: SeriesFingerprint,
+    val extra: ExtraVersions,
+    val unread: UnreadArrivals? = null,
+)
 
 /** Keeps [LibraryVersionCounts]' counts between starts. */
 interface VersionCountsStore {

@@ -168,6 +168,7 @@ data class ChapterVersion(
     val read: Boolean,
     val bookmark: Boolean,
     val lastPageRead: Long,
+    val fetchedAt: Instant,
 ) {
     /** Opened in the reader and left before the end. */
     val isStarted: Boolean
@@ -184,6 +185,7 @@ fun Chapter.asVersion(): ChapterVersion {
         read = read,
         bookmark = bookmark,
         lastPageRead = lastPageRead.toLong(),
+        fetchedAt = dateFetch,
     )
 }
 
@@ -393,9 +395,9 @@ data class VersionFiles(val name: String, val scanlator: String?, val url: Strin
  */
 data class VersionCandidates(val versions: List<ChapterVersion>, val between: List<ListedEntry> = emptyList()) {
     /** Each series' entries split into chapters, each a list of its versions. */
-    fun chaptersBySeries(): Map<Long, List<List<ChapterVersion>>> {
+    val chaptersBySeries: Map<Long, List<List<ChapterVersion>>> by lazy {
         val betweenBySeries = between.groupBy { it.mangaId }
-        return versions.groupBy { it.mangaId }.mapValues { (mangaId, seriesVersions) ->
+        versions.groupBy { it.mangaId }.mapValues { (mangaId, seriesVersions) ->
             seriesVersions.groupVersions(betweenBySeries[mangaId].orEmpty()) { it.key }
         }
     }
@@ -403,7 +405,7 @@ data class VersionCandidates(val versions: List<ChapterVersion>, val between: Li
 
 /** The ids of the entries among [VersionCandidates.versions] whose chapter is read in some version. */
 fun VersionCandidates.idsOfReadChapters(): Set<Long> {
-    return chaptersBySeries().values
+    return chaptersBySeries.values
         .flatten()
         .filter { versions -> versions.any { it.read } }
         .flatMapTo(HashSet()) { versions -> versions.map { it.key.id } }
@@ -431,7 +433,7 @@ data class ExtraVersions(val total: Long, val read: Long)
  * of a series that shares a number with another. Counting one chapter per entry overcounts by that much.
  */
 fun VersionCandidates.extraVersionsBySeries(): Map<Long, ExtraVersions> {
-    return chaptersBySeries()
+    return chaptersBySeries
         .mapValues { (_, chapters) ->
             val shared = chapters.filter { it.size > 1 }
             ExtraVersions(
@@ -443,4 +445,26 @@ fun VersionCandidates.extraVersionsBySeries(): Map<Long, ExtraVersions> {
             )
         }
         .filterValues { it.total > 0 }
+}
+
+/** When the first and the last of a series' unread chapters arrived. */
+data class UnreadArrivals(val first: Instant, val last: Instant) {
+    operator fun plus(other: UnreadArrivals?): UnreadArrivals {
+        if (other == null) return this
+        return UnreadArrivals(first = minOf(first, other.first), last = maxOf(last, other.last))
+    }
+}
+
+/** The arrivals of the chapters among [VersionCandidates.versions] that no version is read of, by series. */
+fun VersionCandidates.unreadArrivalsBySeries(): Map</* Manga */ Long, UnreadArrivals> {
+    return buildMap {
+        chaptersBySeries.forEach { (mangaId, chapters) ->
+            chapters
+                .filter { versions -> versions.none { it.read } }
+                .map { versions -> versions.minOf { it.fetchedAt } }
+                .map { UnreadArrivals(first = it, last = it) }
+                .reduceOrNull(UnreadArrivals::plus)
+                ?.let { put(mangaId, it) }
+        }
+    }
 }

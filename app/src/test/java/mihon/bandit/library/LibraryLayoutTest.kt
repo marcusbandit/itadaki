@@ -64,6 +64,26 @@ class LibraryLayoutTest {
     }
 
     @Test
+    fun `All goes first until the reader places it, also in a layout from before it existed`() {
+        val everything = section(ReadingSection.All)
+        val before = LibraryLayout().arrange(shown = LibraryLayout().tabs(all), all = LibraryLayout().tabs(all))
+        val tabs = before.tabs(all + everything)
+
+        pages(before, all + everything) shouldBe listOf(everything) + all
+
+        val moved = before.arrange(shown = tabs.drop(1) + tabs.first(), all = tabs)
+        pages(moved, listOf(everything) + all) shouldBe all + everything
+    }
+
+    @Test
+    fun `All takes over what was set for the reader's own All`() {
+        val layout = LibraryLayout(start = "category/All", update = setOf("category/all", "category/Favourites"))
+
+        layout.withAllSection().start shouldBe "section/All"
+        layout.withAllSection().update shouldBe setOf("section/All", "category/Favourites")
+    }
+
+    @Test
     fun `a new category goes last`() {
         val layout = LibraryLayout().arrange(shown = LibraryLayout().tabs(all), all = LibraryLayout().tabs(all))
         val added = category(id = 6, name = "New")

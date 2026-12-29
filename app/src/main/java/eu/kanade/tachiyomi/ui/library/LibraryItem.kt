@@ -18,5 +18,7 @@ data class LibraryItem(
         val unreadCount: Long,
         val isLocal: Boolean,
         val sourceLanguage: String,
+        /** The reader's own score on a tracker, in that tracker's format. */
+        val rating: String? = null,
     )
 }

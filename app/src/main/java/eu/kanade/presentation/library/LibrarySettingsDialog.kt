@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.library.LibrarySettingsViewModel
 import eu.kanade.tachiyomi.util.system.isReleaseBuildType
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -37,6 +38,7 @@ import tachiyomi.presentation.core.components.SortItem
 import tachiyomi.presentation.core.components.TriStateItem
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 @Composable
 fun LibrarySettingsDialog(
@@ -182,6 +184,15 @@ private fun ColumnScope.SortPage(
         )
     }
 
+    SortItem(
+        label = androidStringResource(R.string.bandit_sort_up_next),
+        sortDescending = sortDescending.takeIf { sortingMode == LibrarySort.Type.UpNext },
+        onClick = {
+            val isReversing = sortingMode == LibrarySort.Type.UpNext && sortDescending
+            val direction = if (isReversing) LibrarySort.Direction.Ascending else LibrarySort.Direction.Descending
+            viewModel.setSort(category, LibrarySort.Type.UpNext, direction)
+        },
+    )
     options.forEach { (titleRes, mode) ->
         if (mode == LibrarySort.Type.Random) {
             BaseSortItem(
@@ -272,6 +283,10 @@ private fun ColumnScope.DisplayPage(
     CheckboxItem(
         label = stringResource(MR.strings.action_display_unread_badge),
         pref = viewModel.libraryPreferences.unreadBadge,
+    )
+    CheckboxItem(
+        label = androidStringResource(R.string.bandit_rating_badge),
+        pref = viewModel.libraryPreferences.ratingBadge,
     )
     CheckboxItem(
         label = stringResource(MR.strings.action_display_local_badge),

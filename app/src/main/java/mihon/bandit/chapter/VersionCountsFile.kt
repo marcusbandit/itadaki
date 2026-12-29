@@ -17,6 +17,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.io.IOException
+import kotlin.time.Instant
 
 /**
  * Keeps the library's version counts in the cache folder, which backups and the adb export leave out. They follow from
@@ -50,12 +51,14 @@ class VersionCountsFile(
 }
 
 /** Raised whenever the layout below changes, so a file from an older version is counted again rather than misread. */
-private const val FORMAT = 1
+private const val FORMAT = 2
 
 private const val HEADER_BYTES = 2 * Int.SIZE_BYTES
 
-/** A series' id, its fingerprint and its extra versions: all longs but the excluded scanlators' hash. */
-private const val SERIES_BYTES = 7 * Long.SIZE_BYTES + Int.SIZE_BYTES
+/** A series' id, its fingerprint, extra versions and unread arrivals: all longs but the excluded scanlators' hash. */
+private const val SERIES_BYTES = 9 * Long.SIZE_BYTES + Int.SIZE_BYTES
+
+private const val NONE_UNREAD = Long.MIN_VALUE
 
 // A plain layout, since the first use of kotlinx.serialization took about 100 ms of a cold start
 internal fun encodeVersionCounts(counts: Map<Long, CountedSeries>): ByteArray {
@@ -73,6 +76,8 @@ internal fun encodeVersionCounts(counts: Map<Long, CountedSeries>): ByteArray {
             output.writeInt(fingerprint.excluded)
             output.writeLong(counted.extra.total)
             output.writeLong(counted.extra.read)
+            output.writeLong(counted.unread?.first?.toEpochMilliseconds() ?: NONE_UNREAD)
+            output.writeLong(counted.unread?.last?.toEpochMilliseconds() ?: NONE_UNREAD)
         }
     }
     return bytes.toByteArray()
@@ -96,7 +101,17 @@ internal fun decodeVersionCounts(bytes: ByteArray): Map<Long, CountedSeries> {
                 excluded = input.readInt(),
             )
             val extra = ExtraVersions(total = input.readLong(), read = input.readLong())
-            put(mangaId, CountedSeries(fingerprint, extra))
+            val firstUnread = input.readLong()
+            val lastUnread = input.readLong()
+            val unread = if (firstUnread == NONE_UNREAD) {
+                null
+            } else {
+                UnreadArrivals(
+                    first = Instant.fromEpochMilliseconds(firstUnread),
+                    last = Instant.fromEpochMilliseconds(lastUnread),
+                )
+            }
+            put(mangaId, CountedSeries(fingerprint, extra, unread))
         }
     }
 }

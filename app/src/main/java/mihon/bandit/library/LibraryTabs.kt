@@ -28,10 +28,13 @@ data class LibraryLayout(
     val update: Set<String> = setOf(sectionKey(ReadingSection.CaughtUp), sectionKey(ReadingSection.Hiatus)),
 ) {
 
-    /** [categories] as tabs in the reader's order. The ones the reader hasn't placed yet go last, as they came. */
+    /**
+     * [categories] as tabs in the reader's order. The ones the reader hasn't placed yet go last, as they came, but All
+     * goes first.
+     */
     fun tabs(categories: Collection<Category>): List<LibraryTab> {
         val ranks = order.withIndex().associate { (rank, key) -> key to rank }
-        fun rank(key: String) = ranks[key] ?: Int.MAX_VALUE
+        fun rank(key: String) = ranks[key] ?: if (key == ALL_KEY) -1 else Int.MAX_VALUE
         return categories
             .groupBy(::tabKey)
             .map { (key, pages) ->
@@ -76,12 +79,20 @@ data class LibraryLayout(
         )
     }
 
+    /** Hands what the reader set for a category of their own named All over to the section, which takes its place. */
+    fun withAllSection(): LibraryLayout {
+        fun adopt(key: String) = if (key.equals("category/All", ignoreCase = true)) ALL_KEY else key
+        return copy(start = adopt(start), update = update.mapTo(LinkedHashSet(), ::adopt))
+    }
+
     fun toggleUpdate(category: Category): LibraryLayout {
         val key = pageKey(category)
         return copy(update = if (key in update) update - key else update + key)
     }
 
     companion object {
+        private val ALL_KEY = sectionKey(ReadingSection.All)
+
         /** Names a section or category in the layout. */
         fun pageKey(category: Category): String {
             val section = ReadingSection.fromCategoryId(category.id)
@@ -113,7 +124,9 @@ class LibraryLayoutStore(
         key = "bandit_library_layout",
         defaultValue = LibraryLayout(),
         serializer = { json.encodeToString(it) },
-        deserializer = { runCatching { json.decodeFromString<LibraryLayout>(it) }.getOrDefault(LibraryLayout()) },
+        deserializer = {
+            runCatching { json.decodeFromString<LibraryLayout>(it).withAllSection() }.getOrDefault(LibraryLayout())
+        },
     )
 
     fun changes(): Flow<LibraryLayout> = preference.changes()

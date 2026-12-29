@@ -637,6 +637,23 @@ class ChapterVersionsTest {
     }
 
     @Test
+    fun `unread arrivals leave out chapters read in any version and date the others by their first`() {
+        val day = Instant.fromEpochSeconds(1_700_000_000)
+        fun Chapter.arrived(days: Int) = copy(dateFetch = day + days.days).asVersion()
+        val rows = listOf(
+            chapter("1", "Harbor", read = true).arrived(0),
+            chapter("1", "Vellum").arrived(9),
+            chapter("2", "Harbor").arrived(3),
+            chapter("2", "Vellum").arrived(8),
+            chapter("2.5", "Harbor").arrived(5),
+        )
+
+        VersionCandidates(rows).unreadArrivalsBySeries() shouldBe
+            mapOf(1L to UnreadArrivals(first = day + 3.days, last = day + 5.days))
+        VersionCandidates(rows.take(2)).unreadArrivalsBySeries() shouldBe emptyMap()
+    }
+
+    @Test
     fun `only series with entries of one number listed apart need what lies between`() {
         fun row(mangaId: Long, chapter: Chapter) = chapter.copy(mangaId = mangaId).asVersion()
         val rows = listOf(

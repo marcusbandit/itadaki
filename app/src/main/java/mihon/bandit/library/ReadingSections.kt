@@ -30,6 +30,7 @@ import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.track.interactor.GetTracksPerManga
 import tachiyomi.domain.track.model.Track
+import tachiyomi.i18n.MR
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -182,7 +183,8 @@ class ReadingSections(
         return library.filter { manga ->
             val section = resolve(manga, inputs)
             val isInCategory = section != ReadingSection.Hidden && manga.categories.any { it in categoryIds }
-            section.categoryId in categoryIds || isInCategory
+            val isInAll = section != ReadingSection.Hidden && ReadingSection.All.categoryId in categoryIds
+            section.categoryId in categoryIds || isInCategory || isInAll
         }
     }
 
@@ -216,10 +218,17 @@ class ReadingSections(
         inputs: Inputs,
         categories: List<Category>,
     ): Map<Category, List</* LibraryItem */ Long>> {
-        val itemsBySection = items.groupBy({ resolve(it.libraryManga, inputs) }, { it.id })
+        val itemsBySection = items.groupBy({ resolve(it.libraryManga, inputs) }, { it.id }) +
+            (ReadingSection.All to items.map { it.id }.filterNot { it in inputs.hiddenIds })
         return sectionCategories(categories)
             .associateWith { itemsBySection[ReadingSection.fromCategoryId(it.id)].orEmpty() }
             .filterKeys { it.id != ReadingSection.Hidden.categoryId || inputs.showHidden }
+    }
+
+    /** The entries in [sections] that the reader put on hold or dropped. */
+    fun setAsideIds(sections: Map<Category, List</* LibraryItem */ Long>>): Set<Long> {
+        val setAside = setOf(ReadingSection.OnHold.categoryId, ReadingSection.Dropped.categoryId)
+        return sections.filterKeys { it.id in setAside }.values.flatten().toSet()
     }
 
     /** Every section as a virtual category, with the display settings of the default one among [categories]. */
@@ -260,15 +269,23 @@ class ReadingSections(
             ReadingSectionRules.isMarked(manga, inputs.hiatusRecords[seriesKey(manga.manga)])
     }
 
-    /** [categories] without the ones named like a reading status, whose entries the sections already show. */
-    fun withoutStatusCategories(categories: List<Category>): List<Category> {
-        val statusCategoryIds = statusCategoryIds(categories)
-        return categories.filterNot { it.id in statusCategoryIds }
+    /** [categories] without the ones the sections stand in for. */
+    fun withoutSectionCategories(categories: List<Category>): List<Category> {
+        val sectionCategoryIds = sectionCategoryIds(categories)
+        return categories.filterNot { it.id in sectionCategoryIds }
+    }
+
+    /** The reader's own categories named like a reading status or like All, whose entries the sections already show. */
+    fun sectionCategoryIds(categories: List<Category>): Set</* Category */ Long> {
+        val allLabel = label(ReadingSection.All)
+        val ownAll = categories.filter { !it.isSystemCategory && it.name.trim().equals(allLabel, ignoreCase = true) }
+        return statusCategoryIds(categories) + ownAll.map { it.id }
     }
 
     fun statusCategoryIds(categories: List<Category>): Set</* Category */ Long> = categoryStatuses(categories).keys
 
     private fun label(section: ReadingSection): String = when (section) {
+        ReadingSection.All -> context.stringResource(MR.strings.all)
         ReadingSection.CaughtUp -> context.getString(R.string.bandit_section_caught_up)
         ReadingSection.Behind -> context.getString(R.string.bandit_section_behind)
         ReadingSection.Hiatus -> context.getString(R.string.bandit_section_hiatus)
