@@ -105,7 +105,7 @@ fun TrackSlider(
                             down.position.x > size.width - endWidth -> 1
                             else -> 0
                         }
-                        if (step != 0) change(currentValue + step)
+                        var hasStepped = false
                         var repeatAt = SystemClock.uptimeMillis() + REPEAT_DELAY_MS
                         var dragStartX = Float.NaN
                         var dragStartValue = 0
@@ -120,13 +120,21 @@ fun TrackSlider(
                             }
                             if (event == null) {
                                 change(currentValue + step)
+                                hasStepped = true
                                 repeatAt += REPEAT_INTERVAL_MS
                                 continue
                             }
                             val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!pointer.pressed) break
-                            val moved = pointer.position.x - down.position.x
-                            if (dragStartX.isNaN() && abs(moved) > viewConfiguration.touchSlop) {
+                            if (pointer.isConsumed) break
+                            if (!pointer.pressed) {
+                                if (holding && !hasStepped) change(currentValue + step)
+                                break
+                            }
+                            val moved = pointer.position - down.position
+                            // Moving up or down first is a scroll of the page around the slider
+                            val isScroll = abs(moved.y) > viewConfiguration.touchSlop && abs(moved.y) > abs(moved.x)
+                            if (dragStartX.isNaN() && isScroll) break
+                            if (dragStartX.isNaN() && abs(moved.x) > viewConfiguration.touchSlop) {
                                 dragStartX = pointer.position.x
                                 dragStartValue = currentValue
                             }
