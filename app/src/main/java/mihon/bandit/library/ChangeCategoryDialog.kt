@@ -65,7 +65,8 @@ fun ChangeCategoryDialog(
         isStatusKnown = true
     }
 
-    val (statusCategories, ownCategories) = initialSelection.partition { it.value.id in choice.statusCategoryIds }
+    val (statusCategories, otherCategories) = initialSelection.partition { it.value.id in choice.statusCategoryIds }
+    val (allCategories, ownCategories) = otherCategories.partition { it.value.id in choice.allCategoryIds }
     if (choice.isNew && choice.manga.isEmpty() && ownCategories.isEmpty()) {
         // Nothing to ask about a series that is about to be hidden
         LaunchedEffect(Unit) {
@@ -81,7 +82,9 @@ fun ChangeCategoryDialog(
         initialSelection = ownCategories,
         onDismissRequest = onDismissRequest,
         onEditCategories = onEditCategories,
-        onConfirm = { include, exclude ->
+        onConfirm = { picked, exclude ->
+            // The dialog doesn't offer the reader's own All, so a series keeps its place in it
+            val include = picked + allCategories.checkedIds()
             val newStatus = status?.takeIf { choice.manga.isNotEmpty() && (choice.isNew || it != currentStatus) }
             val isStatusPending = status == null && !isStatusKnown && choice.isNew && choice.manga.isNotEmpty()
             when {
@@ -90,10 +93,7 @@ fun ChangeCategoryDialog(
                     viewModel.setOwnStatus(choice.manga)
                 }
                 newStatus == null -> {
-                    val keptCategoryIds = statusCategories
-                        .filter { it is CheckboxState.State.Checked }
-                        .map { it.value.id }
-                    onConfirm(include + keptCategoryIds, exclude)
+                    onConfirm(include + statusCategories.checkedIds(), exclude)
                 }
                 else -> {
                     onConfirm(include, exclude + choice.statusCategoryIds)
@@ -118,6 +118,10 @@ fun ChangeCategoryDialog(
             }
         },
     )
+}
+
+private fun List<CheckboxState<Category>>.checkedIds(): List<Long> {
+    return filter { it is CheckboxState.State.Checked }.map { it.value.id }
 }
 
 @Composable
@@ -150,11 +154,13 @@ private fun StatusRow(
  * @property manga the series that can have a status, which leaves out hidden ones, as they are in no section.
  * @property isNew whether the dialog adds to the library, rather than changing what's in it.
  * @property statusCategoryIds the reader's own categories named like a status.
+ * @property allCategoryIds the reader's own categories named like the All section.
  */
 data class StatusChoice(
     val manga: List<Manga>,
     val isNew: Boolean,
     val statusCategoryIds: Set</* Category */ Long>,
+    val allCategoryIds: Set</* Category */ Long>,
 )
 
 @Inject
@@ -178,6 +184,7 @@ class StatusChoiceViewModel(
             manga = manga.filterNot { hiddenManga.isHidden(it) || (incognito && !it.favorite) },
             isNew = manga.none { it.favorite },
             statusCategoryIds = readingSections.statusCategoryIds(categories),
+            allCategoryIds = readingSections.allCategoryIds(categories),
         )
     }
 

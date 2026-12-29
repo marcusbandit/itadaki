@@ -79,8 +79,16 @@ class LibraryLayoutTest {
     fun `All takes over what was set for the reader's own All`() {
         val layout = LibraryLayout(start = "category/All", update = setOf("category/all", "category/Favourites"))
 
-        layout.withAllSection().start shouldBe "section/All"
-        layout.withAllSection().update shouldBe setOf("section/All", "category/Favourites")
+        layout.withAllSection("All").start shouldBe "section/All"
+        layout.withAllSection("All").update shouldBe setOf("section/All", "category/Favourites")
+    }
+
+    @Test
+    fun `in another language All takes over the category with its name there`() {
+        val layout = LibraryLayout(start = "category/Alle", update = setOf("category/All"))
+
+        layout.withAllSection("Alle").start shouldBe "section/All"
+        layout.withAllSection("Alle").update shouldBe setOf("category/All")
     }
 
     @Test

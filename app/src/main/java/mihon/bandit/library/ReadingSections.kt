@@ -277,9 +277,14 @@ class ReadingSections(
 
     /** The reader's own categories named like a reading status or like All, whose entries the sections already show. */
     fun sectionCategoryIds(categories: List<Category>): Set</* Category */ Long> {
+        return statusCategoryIds(categories) + allCategoryIds(categories)
+    }
+
+    fun allCategoryIds(categories: List<Category>): Set</* Category */ Long> {
         val allLabel = label(ReadingSection.All)
-        val ownAll = categories.filter { !it.isSystemCategory && it.name.trim().equals(allLabel, ignoreCase = true) }
-        return statusCategoryIds(categories) + ownAll.map { it.id }
+        return categories
+            .filter { !it.isSystemCategory && LibraryLayout.isNamedAll(it.name, allLabel) }
+            .mapTo(HashSet()) { it.id }
     }
 
     fun statusCategoryIds(categories: List<Category>): Set</* Category */ Long> = categoryStatuses(categories).keys

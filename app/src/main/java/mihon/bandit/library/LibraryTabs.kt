@@ -1,14 +1,17 @@
 package mihon.bandit.library
 
+import android.content.Context
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.category.model.Category
+import tachiyomi.i18n.MR
 
 /** One of the library's top tabs: a reading status with its sections as [categories], or a single category. */
 data class LibraryTab(val key: String, val status: ReadingStatus?, val categories: List<Category>)
@@ -79,9 +82,12 @@ data class LibraryLayout(
         )
     }
 
-    /** Hands what the reader set for a category of their own named All over to the section, which takes its place. */
-    fun withAllSection(): LibraryLayout {
-        fun adopt(key: String) = if (key.equals("category/All", ignoreCase = true)) ALL_KEY else key
+    /** Hands what the reader set for a category of their own named [allLabel] over to All, which takes its place. */
+    fun withAllSection(allLabel: String): LibraryLayout {
+        fun adopt(key: String): String {
+            val isOwnAll = key.startsWith(CATEGORY_PREFIX) && isNamedAll(key.removePrefix(CATEGORY_PREFIX), allLabel)
+            return if (isOwnAll) ALL_KEY else key
+        }
         return copy(start = adopt(start), update = update.mapTo(LinkedHashSet(), ::adopt))
     }
 
@@ -91,7 +97,11 @@ data class LibraryLayout(
     }
 
     companion object {
+        private const val CATEGORY_PREFIX = "category/"
         private val ALL_KEY = sectionKey(ReadingSection.All)
+
+        /** Whether a category called [name] is one that All, shown as [allLabel], stands in for. */
+        fun isNamedAll(name: String, allLabel: String): Boolean = name.trim().equals(allLabel, ignoreCase = true)
 
         /** Names a section or category in the layout. */
         fun pageKey(category: Category): String {
@@ -99,7 +109,7 @@ data class LibraryLayout(
             return when {
                 section != null -> sectionKey(section)
                 category.isSystemCategory -> "default"
-                else -> "category/${category.name}"
+                else -> CATEGORY_PREFIX + category.name
             }
         }
 
@@ -116,6 +126,7 @@ data class LibraryLayout(
 @Inject
 @SingleIn(AppScope::class)
 class LibraryLayoutStore(
+    context: Context,
     preferenceStore: PreferenceStore,
     private val json: Json,
 ) {
@@ -125,7 +136,9 @@ class LibraryLayoutStore(
         defaultValue = LibraryLayout(),
         serializer = { json.encodeToString(it) },
         deserializer = {
-            runCatching { json.decodeFromString<LibraryLayout>(it).withAllSection() }.getOrDefault(LibraryLayout())
+            runCatching { json.decodeFromString<LibraryLayout>(it) }
+                .getOrDefault(LibraryLayout())
+                .withAllSection(allLabel = context.stringResource(MR.strings.all))
         },
     )
 
