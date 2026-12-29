@@ -20,8 +20,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -206,11 +206,10 @@ private fun SourceHeader(title: String, language: String, isLoading: Boolean, on
             )
         }
         if (isLoading) {
-            CircularProgressIndicator(
+            LoadingIndicator(
                 modifier = Modifier
-                    .padding(end = 12.dp)
-                    .size(16.dp),
-                strokeWidth = 2.dp,
+                    .padding(end = 8.dp)
+                    .size(24.dp),
             )
         }
         Icon(

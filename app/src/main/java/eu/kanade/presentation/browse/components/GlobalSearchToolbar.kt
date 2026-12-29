@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -56,7 +56,7 @@ fun GlobalSearchToolbar(
                 scrollBehavior = scrollBehavior,
             )
             if (progress in 1..<total) {
-                LinearProgressIndicator(
+                LinearWavyProgressIndicator(
                     progress = { progress / total.toFloat() },
                     modifier = Modifier
                         .align(Alignment.BottomStart)

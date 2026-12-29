@@ -16,11 +16,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -32,7 +32,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
 
 /**
- * A combined [CircularProgressIndicator] that always rotates.
+ * A combined [CircularWavyProgressIndicator] that always rotates.
  *
  * By always rotating we give the feedback to the user that the application isn't 'stuck'.
  */
@@ -49,7 +49,7 @@ fun CombinedCircularProgressIndicator(
     ) { indeterminate ->
         if (indeterminate) {
             // Indeterminate
-            CircularProgressIndicator()
+            CircularWavyProgressIndicator()
         } else {
             // Determinate
             val infiniteTransition = rememberInfiniteTransition(label = "infiniteRotation")
@@ -64,10 +64,10 @@ fun CombinedCircularProgressIndicator(
             )
             val animatedProgress by animateFloatAsState(
                 targetValue = progress(),
-                animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+                animationSpec = WavyProgressIndicatorDefaults.ProgressAnimationSpec,
                 label = "progress",
             )
-            CircularProgressIndicator(
+            CircularWavyProgressIndicator(
                 progress = { animatedProgress },
                 modifier = Modifier.graphicsLayer { rotationZ = rotation },
             )

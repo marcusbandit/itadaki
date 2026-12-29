@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -166,10 +166,9 @@ private fun IndexingDownloadBanner(modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.Center,
     ) {
         var textHeight by remember { mutableStateOf(0.dp) }
-        CircularProgressIndicator(
+        LoadingIndicator(
             modifier = Modifier.requiredSize(textHeight),
             color = MaterialTheme.colorScheme.onSecondary,
-            strokeWidth = textHeight / 8,
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(

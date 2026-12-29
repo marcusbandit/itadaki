@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -184,13 +184,9 @@ private fun InstallProgress(installStep: InstallStep, onCancel: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         if (installStep == InstallStep.Pending) {
-            CircularProgressIndicator(
-                progress = { 0f },
-                modifier = Modifier.size(40.dp),
-                strokeWidth = 3.dp,
-            )
+            CircularWavyProgressIndicator(progress = { 0f }, modifier = Modifier.size(40.dp))
         } else {
-            CircularProgressIndicator(modifier = Modifier.size(40.dp), strokeWidth = 3.dp)
+            CircularWavyProgressIndicator(modifier = Modifier.size(40.dp))
         }
         IconButton(onClick = onCancel, modifier = Modifier.size(36.dp)) {
             Icon(
