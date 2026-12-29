@@ -678,10 +678,8 @@ class ReaderActivity : BaseActivity() {
         val isHttpSource = state.source is HttpSource
         val readingMode = ReadingMode.fromPreference(viewModel.getMangaReadingMode())
 
-        val cropBorderPaged by readerPreferences.cropBorders.collectAsState()
-        val cropBorderWebtoon by readerPreferences.cropBordersWebtoon.collectAsState()
-        val isPagerType = ReadingMode.isPagerType(viewModel.getMangaReadingMode())
-        val cropEnabled = if (isPagerType) cropBorderPaged else cropBorderWebtoon
+        val customBrightness by readerPreferences.customBrightness.collectAsState()
+        val storedBrightness by readerPreferences.customBrightnessValue.collectAsState()
 
         val verticalNavigatorModes by readerPreferences.verticalNavigator.collectAsState()
         val verticalNavigator = verticalNavigatorModes.contains(readingMode)
@@ -735,20 +733,10 @@ class ReaderActivity : BaseActivity() {
             onStartAutoScroll = ::startAutoScroll,
             onAutoScrollSlower = { changeAutoScrollInterval(1) },
 
-            readingMode = ReadingMode.fromPreference(
-                viewModel.getMangaReadingMode(resolveDefault = false),
-            ),
-            onClickReadingMode = viewModel::openReadingModeSelectDialog,
-            orientation = ReaderOrientation.fromPreference(
-                viewModel.getMangaOrientation(resolveDefault = false),
-            ),
-            onClickOrientation = viewModel::openOrientationModeSelectDialog,
-            cropEnabled = cropEnabled,
-            onClickCropBorder = {
-                val enabled = viewModel.toggleCropBorders()
-                menuToggleToast?.cancel()
-                menuToggleToast = toast(if (enabled) MR.strings.on else MR.strings.off)
-            },
+            customBrightness = customBrightness,
+            storedBrightness = storedBrightness,
+            onCustomBrightnessChange = readerPreferences.customBrightness::set,
+            onStoredBrightnessChange = readerPreferences.customBrightnessValue::set,
             onClickSettings = viewModel::openSettingsDialog,
         )
     }

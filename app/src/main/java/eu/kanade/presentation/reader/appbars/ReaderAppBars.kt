@@ -34,6 +34,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -41,8 +42,8 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.reader.components.AutoScrollControls
 import eu.kanade.presentation.reader.components.ChapterNavigator
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
-import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
-import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import mihon.bandit.reader.BrightnessBar
+import mihon.bandit.reader.BrightnessBarShape
 import mihon.presentation.core.util.isTabletUi
 import tachiyomi.presentation.core.components.material.padding
 
@@ -79,12 +80,10 @@ fun ReaderAppBars(
     onStartAutoScroll: () -> Unit,
     onAutoScrollSlower: () -> Unit,
 
-    readingMode: ReadingMode,
-    onClickReadingMode: () -> Unit,
-    orientation: ReaderOrientation,
-    onClickOrientation: () -> Unit,
-    cropEnabled: Boolean,
-    onClickCropBorder: () -> Unit,
+    customBrightness: Boolean,
+    storedBrightness: Int,
+    onCustomBrightnessChange: (Boolean) -> Unit,
+    onStoredBrightnessChange: (Int) -> Unit,
     onClickSettings: () -> Unit,
 ) {
     val backgroundColor = MaterialTheme.colorScheme
@@ -208,18 +207,19 @@ fun ReaderAppBars(
                         onPageIndexChangeFinished = onPageIndexChangeFinished,
                     )
                 }
-                ReaderBottomBar(
+                BrightnessBar(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(backgroundColor)
-                        .padding(horizontal = MaterialTheme.padding.small)
-                        .windowInsetsPadding(WindowInsets.navigationBars),
-                    readingMode = readingMode,
-                    onClickReadingMode = onClickReadingMode,
-                    orientation = orientation,
-                    onClickOrientation = onClickOrientation,
-                    cropEnabled = cropEnabled,
-                    onClickCropBorder = onClickCropBorder,
+                        .pointerInput(Unit) {}
+                        .background(backgroundColor, BrightnessBarShape)
+                        .windowInsetsPadding(
+                            navigatorInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                        )
+                        .padding(start = 12.dp, top = 14.dp, end = 12.dp, bottom = 16.dp),
+                    customBrightness = customBrightness,
+                    storedBrightness = storedBrightness,
+                    onCustomBrightnessChange = onCustomBrightnessChange,
+                    onStoredBrightnessChange = onStoredBrightnessChange,
                     onClickSettings = onClickSettings,
                 )
             }
