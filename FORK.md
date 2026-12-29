@@ -86,7 +86,7 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
 - Pull to reload and loading screens show Material's shape-changing spinner. When you pull, it grows below the bar at
   the top, in the page's colours.
 - Short waits show that same spinner everywhere, and progress is a wavy ring or bar. The storage meter stays a plain bar,
-  since it measures space.
+  since it measures space. The theme picker and the backup buttons are connected buttons.
 - The sun in the reader's bottom bar opens the brightness, which stays closed until then and closes with the menu. The
   slider runs from 0 to 100, and its darkest fifth dims the page below the screen's lowest light. The switch goes
   between your own brightness and the phone's, and keeps your number for next time. Moving the slider turns your own
