@@ -157,8 +157,9 @@ private fun ColumnScope.AllSeries(
     val preferences = viewModel.preferences
     val readingMode by viewModel.readingMode.collectAsState()
     val isWebGpu by viewModel.isWebGpu.collectAsState()
-    // The WebGPU viewers all go by the paged viewers' settings for these
-    val isLongStrip = readingMode.type == ReadingMode.ViewerType.Webtoon && !isWebGpu
+    val isStrip = readingMode.type == ReadingMode.ViewerType.Webtoon
+    // The WebGPU viewers all go by the paged viewers' settings, except for cropping
+    val isLongStrip = isStrip && !isWebGpu
     val navigationModePref = if (isLongStrip) preferences.navigationModeWebtoon else preferences.navigationModePager
     val invertModePref = if (isLongStrip) preferences.webtoonNavInverted else preferences.pagerNavInverted
     val navigationMode by navigationModePref.collectAsState()
@@ -186,7 +187,7 @@ private fun ColumnScope.AllSeries(
     SettingsGroup {
         SwitchRow(
             label = mrStringResource(MR.strings.pref_crop_borders),
-            pref = if (isLongStrip) preferences.cropBordersWebtoon else preferences.cropBorders,
+            pref = if (isStrip) preferences.cropBordersWebtoon else preferences.cropBorders,
         )
         GroupDivider()
         SwitchRow(mrStringResource(MR.strings.pref_show_page_number), preferences.showPageNumber)
