@@ -1,6 +1,5 @@
 package mihon.feature.migration.list
 
-import androidx.annotation.FloatRange
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
@@ -38,6 +37,7 @@ import mihon.domain.migration.usecases.MigrateMangaUseCase
 import mihon.domain.source.interactor.UpdateMangaFromRemote
 import mihon.feature.migration.list.models.MigratingManga
 import mihon.feature.migration.list.models.MigratingManga.SearchResult
+import mihon.feature.migration.list.models.MigrationProgress
 import mihon.feature.migration.list.search.SmartSourceSearchEngine
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChapterSummaryByMangaId
@@ -272,29 +272,28 @@ class MigrationListViewModel(
 
     private fun migrateMangas(replace: Boolean) {
         migrateJob = viewModelScope.launch(Dispatchers.IO) {
-            state.update { it.copy(dialog = Dialog.Progress(0f)) }
-            val items = items
+            val migrations = items.mapNotNull { item ->
+                (item.searchResult.value as? SearchResult.Success)?.let { item to it }
+            }
             try {
-                items.forEachIndexed { index, manga ->
+                migrations.forEachIndexed { index, (item, target) ->
+                    ensureActive()
+                    val progress = MigrationProgress(
+                        current = item.manga,
+                        currentSource = item.source,
+                        target = target.manga,
+                        targetSource = target.source,
+                        finished = index,
+                        total = migrations.size,
+                    )
+                    state.update { it.copy(dialog = Dialog.Progress(progress)) }
                     try {
-                        ensureActive()
-                        val target = manga.searchResult.value.let {
-                            if (it is SearchResult.Success) {
-                                it.manga
-                            } else {
-                                null
-                            }
-                        }
-                        if (target != null) {
-                            migrateManga(current = manga.manga, target = target, replace = replace)
-                        }
+                        migrateManga(current = item.manga, target = target.manga, replace = replace)
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
                         logcat(LogPriority.WARN, throwable = e)
                     }
-                    state.update {
-                        it.copy(dialog = Dialog.Progress((index.toFloat() / items.size).coerceAtMost(1f)))
-                    }
+                    state.update { it.copy(dialog = Dialog.Progress(progress.copy(finished = index + 1))) }
                 }
 
                 navigateBack()
@@ -372,7 +371,7 @@ class MigrationListViewModel(
 
     sealed interface Dialog {
         data class Migrate(val copy: Boolean, val totalCount: Int, val skippedCount: Int) : Dialog
-        data class Progress(@FloatRange(0.0, 1.0) val progress: Float) : Dialog
+        data class Progress(val progress: MigrationProgress) : Dialog
         data object Exit : Dialog
     }
 
