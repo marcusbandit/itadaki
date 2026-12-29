@@ -23,6 +23,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -311,6 +312,7 @@ private fun ReorderableCollectionItemScope.DownloadQueueItem(
 ) {
     val progress by remember(download) { download.pagesProgressFlow() }.collectAsState(null)
     val animatedProgress by animateFloatAsState(progress?.fraction ?: 0f, label = "progress")
+    val status by download.statusFlow.collectAsState()
 
     Surface(
         modifier = modifier,
@@ -358,6 +360,14 @@ private fun ReorderableCollectionItemScope.DownloadQueueItem(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = MaterialTheme.padding.extraSmall),
+                    // Only an active download waves, so a paused one reads as waiting
+                    amplitude = {
+                        if (status == Download.State.DOWNLOADING) {
+                            WavyProgressIndicatorDefaults.indicatorAmplitude(it)
+                        } else {
+                            0f
+                        }
+                    },
                 )
             }
             DownloadQueueItemMenu(

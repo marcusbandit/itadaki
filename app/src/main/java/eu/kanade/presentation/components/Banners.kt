@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LoadingIndicatorDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
@@ -164,10 +166,13 @@ private fun IndexingDownloadBanner(modifier: Modifier = Modifier) {
             .padding(8.dp)
             .then(modifier),
         horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         var textHeight by remember { mutableStateOf(0.dp) }
+        // The spinner leaves room around its shape, which is what should match the text
+        val spinnerScale = LoadingIndicatorDefaults.ContainerWidth / LoadingIndicatorDefaults.IndicatorSize
         LoadingIndicator(
-            modifier = Modifier.requiredSize(textHeight),
+            modifier = Modifier.requiredSize(textHeight * spinnerScale),
             color = MaterialTheme.colorScheme.onSecondary,
         )
         Spacer(modifier = Modifier.width(8.dp))
