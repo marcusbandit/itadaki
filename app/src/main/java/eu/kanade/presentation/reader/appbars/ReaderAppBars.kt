@@ -215,7 +215,7 @@ fun ReaderAppBars(
                         .windowInsetsPadding(
                             navigatorInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                         )
-                        .padding(start = 12.dp, top = 14.dp, end = 12.dp, bottom = 16.dp),
+                        .padding(vertical = 8.dp),
                     customBrightness = customBrightness,
                     storedBrightness = storedBrightness,
                     onCustomBrightnessChange = onCustomBrightnessChange,

@@ -1,35 +1,47 @@
 package mihon.bandit.reader
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.R
-import mihon.bandit.ui.TrackSlider
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.LightMode
 import mihon.icons.materialsymbols.rounded.Settings
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.Slider
 import tachiyomi.presentation.core.i18n.stringResource as mrStringResource
 
 /**
- * The reader's bottom row: a switch between [customBrightness] and the phone's own, a slider for [storedBrightness]
- * on [BrightnessScale], and the settings. Moving the slider turns custom brightness on.
+ * The reader's bottom row: a sun that opens and closes the brightness above it, and the settings.
  */
 @Composable
 fun BrightnessBar(
@@ -40,90 +52,106 @@ fun BrightnessBar(
     onClickSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = isOpen) { isOpen = false }
+
+    Column(modifier = modifier) {
+        AnimatedVisibility(visible = isOpen) {
+            BrightnessControls(
+                customBrightness = customBrightness,
+                storedBrightness = storedBrightness,
+                onCustomBrightnessChange = onCustomBrightnessChange,
+                onStoredBrightnessChange = onStoredBrightnessChange,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            IconToggleButton(checked = isOpen, onCheckedChange = { isOpen = it }) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.LightMode,
+                    contentDescription = stringResource(R.string.bandit_reader_brightness),
+                )
+            }
+            IconButton(onClick = onClickSettings) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Settings,
+                    contentDescription = mrStringResource(MR.strings.action_settings),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A slider for [storedBrightness] on [BrightnessScale], and a switch between it and the phone's own brightness. Moving
+ * the slider turns [customBrightness] on.
+ */
+@Composable
+private fun BrightnessControls(
+    customBrightness: Boolean,
+    storedBrightness: Int,
+    onCustomBrightnessChange: (Boolean) -> Unit,
+    onStoredBrightnessChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val scale = BrightnessScale.fromStored(storedBrightness)
+    val sliderName = stringResource(R.string.bandit_reader_brightness)
+    val switchName = mrStringResource(MR.strings.pref_custom_brightness)
+    val interactionSource = remember { MutableInteractionSource() }
 
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val sunName = mrStringResource(MR.strings.pref_custom_brightness)
-        Box(
-            modifier = Modifier
-                .size(width = SideButtonWidth, height = ControlHeight)
-                .clip(ControlShape)
-                .background(
-                    if (customBrightness) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                )
-                .toggleable(
-                    value = customBrightness,
-                    role = Role.Switch,
-                    onValueChange = { enabled ->
-                        // A value never set means the phone's own, which the scale shows halfway
-                        if (enabled && storedBrightness == 0) onStoredBrightnessChange(BrightnessScale.toStored(scale))
-                        onCustomBrightnessChange(enabled)
-                    },
-                )
-                .semantics { contentDescription = sunName },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = MaterialSymbols.Rounded.LightMode,
-                contentDescription = null,
-                tint = if (customBrightness) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-        }
-
-        TrackSlider(
+        Slider(
             value = scale,
-            valueRange = 0..BrightnessScale.MAX,
-            label = stringResource(R.string.bandit_reader_brightness),
-            valueText = if (customBrightness) {
-                scale.toString()
-            } else {
-                stringResource(
-                    R.string.bandit_reader_phone_brightness,
-                )
-            },
-            lessLabel = stringResource(R.string.bandit_reader_darker),
-            moreLabel = stringResource(R.string.bandit_reader_brighter),
             onValueChange = { newScale ->
                 onStoredBrightnessChange(BrightnessScale.toStored(newScale))
                 if (!customBrightness) onCustomBrightnessChange(true)
             },
-            modifier = Modifier.weight(1f),
-            isActive = customBrightness,
-            // A sliver at 0, so the darkest setting still shows where the slider starts
-            minFill = 0.03f,
-        )
-
-        Box(
             modifier = Modifier
-                .size(width = SideButtonWidth, height = ControlHeight)
-                .clip(ControlShape)
-                .clickable(onClick = onClickSettings),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = MaterialSymbols.Rounded.Settings,
-                contentDescription = mrStringResource(MR.strings.action_settings),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+                .weight(1f)
+                // At 0 the handle is where the back gesture starts
+                .systemGestureExclusion()
+                .semantics { contentDescription = sliderName },
+            valueRange = 0..BrightnessScale.MAX,
+            // A step for every value would draw a hundred ticks
+            steps = 0,
+            interactionSource = interactionSource,
+            track = { sliderState ->
+                SliderDefaults.Track(
+                    sliderState = sliderState,
+                    trackCornerSize = SmallTrackCorner,
+                    modifier = Modifier.height(SmallTrackHeight),
+                )
+            },
+        )
+        Text(
+            text = scale.toString(),
+            modifier = Modifier
+                .widthIn(min = 28.dp)
+                .clearAndSetSemantics {},
+            textAlign = TextAlign.End,
+        )
+        Switch(
+            checked = customBrightness,
+            onCheckedChange = { enabled ->
+                // A value never set means the phone's own, which the scale shows halfway
+                if (enabled && storedBrightness == 0) onStoredBrightnessChange(BrightnessScale.toStored(scale))
+                onCustomBrightnessChange(enabled)
+            },
+            modifier = Modifier.semantics { contentDescription = switchName },
+        )
     }
 }
 
 /** The top of the tray the bar sits in. */
 val BrightnessBarShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
 
-private val ControlHeight = 48.dp
-private val SideButtonWidth = 44.dp
-private val ControlShape = RoundedCornerShape(16.dp)
+// Material's slider in size S, which Compose has no name for
+private val SmallTrackHeight = 24.dp
+private val SmallTrackCorner = 8.dp

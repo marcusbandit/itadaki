@@ -41,9 +41,6 @@
     <string name="bandit_chapters_two">Chapters %1$s and %2$s</string>
     <string name="bandit_chapters_range">Chapters %1$s to %2$s</string>
     <string name="bandit_reader_brightness">Brightness</string>
-    <string name="bandit_reader_phone_brightness">Phone</string>
-    <string name="bandit_reader_darker">Darker</string>
-    <string name="bandit_reader_brighter">Brighter</string>
     <string name="bandit_reader_this_series">This series</string>
     <string name="bandit_reader_all_series">All series</string>
     <string name="bandit_reader_mode_left_to_right">Left to right</string>

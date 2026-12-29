@@ -85,10 +85,10 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
   failed. Sources without titles go to the end, one line each.
 - Pull to reload and loading screens show Material's shape-changing spinner. When you pull, it grows below the bar at
   the top, in the page's colours.
-- The reader's bottom bar sets the brightness. The sun switches between your own brightness and the phone's, and
-  keeps your number for next time. The slider runs from 0 to 100 and moves with the finger from wherever it lands, so
-  touching it changes nothing. Minus and plus at its ends move one step, and keep going while held. The darkest fifth
-  dims the page below the screen's lowest light. Moving the slider turns your own brightness on.
+- The sun in the reader's bottom bar opens the brightness, which stays closed until then and closes with the menu. The
+  slider runs from 0 to 100, and its darkest fifth dims the page below the screen's lowest light. The switch goes
+  between your own brightness and the phone's, and keeps your number for next time. Moving the slider turns your own
+  brightness on.
 - The reader's settings are one page. This series sets its reading mode and rotation, with Default to go back to the
   app's choice once it has its own. Rotation is free, portrait or landscape, and Lock keeps portrait or landscape from
   turning with the phone. A series set to upside-down portrait keeps it until you pick something else. All series has

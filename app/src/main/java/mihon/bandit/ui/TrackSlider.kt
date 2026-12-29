@@ -49,8 +49,7 @@ import kotlin.math.roundToInt
 
 /**
  * A thick slider with [valueText] in its middle and minus and plus inside its ends. A drag moves the value from where
- * the finger lands, across [valueRange] over the whole width, and the ends step by one and repeat while held. Grey
- * while not [isActive]. [minFill] keeps a sliver of fill at the lowest value.
+ * the finger lands, across [valueRange] over the whole width, and the ends step by one and repeat while held.
  */
 @Composable
 fun TrackSlider(
@@ -62,8 +61,6 @@ fun TrackSlider(
     moreLabel: String,
     onValueChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    isActive: Boolean = true,
-    minFill: Float = 0f,
 ) {
     val currentValue by rememberUpdatedState(value)
     val currentOnValueChange by rememberUpdatedState(onValueChange)
@@ -72,9 +69,9 @@ fun TrackSlider(
         if (coerced != currentValue) currentOnValueChange(coerced)
     }
     val span = (valueRange.last - valueRange.first).coerceAtLeast(1)
-    val fraction = ((value - valueRange.first) / span.toFloat()).coerceIn(0f, 1f).coerceAtLeast(minFill)
-    val fillColor = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-    val onFillColor = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.surface
+    val fraction = ((value - valueRange.first) / span.toFloat()).coerceIn(0f, 1f)
+    val fillColor = MaterialTheme.colorScheme.primary
+    val onFillColor = MaterialTheme.colorScheme.onPrimary
 
     // Less stays on the left in every language
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
