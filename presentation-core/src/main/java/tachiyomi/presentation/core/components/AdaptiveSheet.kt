@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
@@ -25,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -42,6 +44,7 @@ fun AdaptiveSheet(
     enableImplicitDismiss: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    scrimColor: Color = BottomSheetDefaults.ScrimColor,
     content: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -110,6 +113,7 @@ fun AdaptiveSheet(
             sheetMaxWidth = 460.dp,
             sheetGesturesEnabled = enableImplicitDismiss,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            scrimColor = scrimColor,
             dragHandle = null,
             properties = ModalBottomSheetProperties(
                 shouldDismissOnBackPress = enableImplicitDismiss,

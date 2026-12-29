@@ -29,4 +29,17 @@
     <string name="bandit_reader_phone_brightness">Phone</string>
     <string name="bandit_reader_darker">Darker</string>
     <string name="bandit_reader_brighter">Brighter</string>
+    <string name="bandit_reader_this_series">This series</string>
+    <string name="bandit_reader_all_series">All series</string>
+    <string name="bandit_reader_mode_left_to_right">Left to right</string>
+    <string name="bandit_reader_mode_right_to_left">Right to left</string>
+    <string name="bandit_reader_mode_vertical">Vertical</string>
+    <string name="bandit_reader_mode_strip">Strip</string>
+    <string name="bandit_reader_mode_strip_gaps">Strip with gaps</string>
+    <string name="bandit_reader_rotation_lock">Lock</string>
+    <string name="bandit_reader_tap_sides">Sides</string>
+    <string name="bandit_reader_tap_kindle">Kindle</string>
+    <string name="bandit_reader_colors">Colors</string>
+    <string name="bandit_reader_wide_pages">Wide pages and zoom</string>
+    <string name="bandit_reader_page_turning">Page turning</string>
 </resources>

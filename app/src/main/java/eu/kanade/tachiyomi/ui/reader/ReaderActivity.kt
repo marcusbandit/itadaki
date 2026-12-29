@@ -81,7 +81,6 @@ import eu.kanade.presentation.reader.ReaderPageIndicator
 import eu.kanade.presentation.reader.ReadingModeSelectDialog
 import eu.kanade.presentation.reader.appbars.ReaderAppBars
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
-import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
 import eu.kanade.presentation.util.LEGACY_STORAGE_PERMISSION
 import eu.kanade.presentation.util.hasLegacyStoragePermission
 import eu.kanade.tachiyomi.R
@@ -125,6 +124,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.app.di.AppGraph
+import mihon.bandit.reader.ReaderSettingsSheet
 import mihon.core.metro.metroGraph
 import tachiyomi.core.common.Constants
 import tachiyomi.core.common.i18n.pluralStringResource
@@ -330,7 +330,7 @@ class ReaderActivity : BaseActivity() {
             val onDismissRequest = viewModel::closeDialog
             when (val dialog = state.dialog) {
                 is ReaderViewModel.Dialog.Settings -> {
-                    ReaderSettingsDialog(
+                    ReaderSettingsSheet(
                         onDismissRequest = onDismissRequest,
                         onShowMenus = { setMenuVisibility(true) },
                         onHideMenus = { setMenuVisibility(false) },
