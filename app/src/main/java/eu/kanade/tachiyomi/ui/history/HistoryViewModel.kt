@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import logcat.LogPriority
 import mihon.bandit.hidden.HiddenExtensions
+import mihon.bandit.library.ReadingLog
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
@@ -70,6 +71,7 @@ class HistoryViewModel(
     private val getNextChapters: GetNextChapters,
     private val libraryPreferences: LibraryPreferences,
     private val removeHistory: RemoveHistory,
+    private val readingLog: ReadingLog,
     private val setMangaCategories: SetMangaCategories,
     private val updateManga: UpdateManga,
     private val sourceManager: SourceManager,
@@ -147,12 +149,14 @@ class HistoryViewModel(
     fun removeFromHistory(history: HistoryWithRelations) {
         viewModelScope.launch {
             removeHistory.await(history)
+            readingLog.remove(history.mangaId, history.chapterId)
         }
     }
 
     fun removeAllFromHistory(mangaId: Long) {
         viewModelScope.launch {
             removeHistory.await(mangaId)
+            readingLog.remove(mangaId)
         }
     }
 
@@ -160,6 +164,7 @@ class HistoryViewModel(
         viewModelScope.launch {
             val result = removeHistory.awaitAll()
             if (!result) return@launch
+            readingLog.clear()
             _events.send(Event.HistoryCleared)
         }
     }

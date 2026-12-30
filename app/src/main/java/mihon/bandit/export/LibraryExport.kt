@@ -28,8 +28,11 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import mihon.bandit.hidden.HiddenManga
+import mihon.bandit.library.HiatusPeriod
 import mihon.bandit.library.HiatusRecord
 import mihon.bandit.library.HiatusStore
+import mihon.bandit.library.ReadingLog
+import mihon.bandit.library.Sitting
 import mihon.bandit.library.StatusPick
 import mihon.bandit.library.StatusPicks
 import mihon.bandit.library.seriesKey
@@ -49,6 +52,7 @@ class LibraryExport(
     private val hiatusStore: HiatusStore,
     private val hiddenManga: HiddenManga,
     private val statusPicks: StatusPicks,
+    private val readingLog: ReadingLog,
 ) {
 
     private val json = Json {
@@ -74,6 +78,7 @@ class LibraryExport(
     /** Writes the JSON to [sink] one series at a time and closes it. */
     suspend fun writeJson(sink: Sink) {
         val hiatusRecords = hiatusStore.get()
+        val hiatusPeriods = hiatusStore.getPeriods()
         val picks = statusPicks.getAll()
         sink.buffer().use { out ->
             out.writeUtf8("{\n$INDENT\"series\": [")
@@ -81,12 +86,13 @@ class LibraryExport(
             val metadata = backupCreatorFactory.create(isAutoBackup = false).create(OPTIONS) { manga ->
                 out.writeUtf8(if (isFirst) "\n" else ",\n")
                 isFirst = false
-                val entry = series(manga, hiatusRecords, picks)
+                val entry = series(manga, hiatusRecords, hiatusPeriods, picks)
                 out.writeUtf8(json.encodeToString(JsonObject.serializer(), entry).prependIndent(INDENT.repeat(2)))
             }
             out.writeUtf8(if (isFirst) "]," else "\n$INDENT],")
             // The rest of the object after the series, without its opening brace
-            out.writeUtf8(json.encodeToString(JsonObject.serializer(), rest(metadata)).removePrefix("{"))
+            val rest = rest(metadata, readingLog.getAll())
+            out.writeUtf8(json.encodeToString(JsonObject.serializer(), rest).removePrefix("{"))
             out.writeUtf8("\n")
         }
     }
@@ -94,6 +100,7 @@ class LibraryExport(
     private fun series(
         manga: BackupManga,
         hiatusRecords: Map<String, HiatusRecord>,
+        hiatusPeriods: Map<String, List<HiatusPeriod>>,
         picks: Map<String, StatusPick>,
     ): JsonObject {
         val key = seriesKey(manga.source, manga.url)
@@ -102,6 +109,7 @@ class LibraryExport(
         val itadaki = buildJsonObject {
             put("hidden", hiddenManga.isHidden(manga.source, manga.url))
             put("hiatus", hiatus ?: JsonNull)
+            put("hiatusPeriods", encode(HiatusPeriod.serializer(), hiatusPeriods[key].orEmpty()))
             put("statusPick", pick ?: JsonNull)
         }
         val fields = json.encodeToJsonElement(BackupManga.serializer(), manga).jsonObject.withStringIds("source")
@@ -109,11 +117,12 @@ class LibraryExport(
         return JsonObject(fields + ("tracking" to tracking) + ("itadaki" to itadaki))
     }
 
-    private fun rest(metadata: Backup) = buildJsonObject {
+    private fun rest(metadata: Backup, sittings: List<Sitting>) = buildJsonObject {
         put("categories", encode(BackupCategory.serializer(), metadata.backupCategories).withStringIds("id"))
         put("sources", encode(BackupSource.serializer(), metadata.backupSources).withStringIds("sourceId"))
         put("settings", JsonObject(metadata.backupPreferences.associate { it.key to it.value.toJson() }))
         put("extensionStores", encode(BackupExtensionStore.serializer(), metadata.backupExtensionStores))
+        put("sittings", encode(Sitting.serializer(), sittings))
     }
 
     private fun <T> encode(serializer: KSerializer<T>, items: List<T>): JsonElement {

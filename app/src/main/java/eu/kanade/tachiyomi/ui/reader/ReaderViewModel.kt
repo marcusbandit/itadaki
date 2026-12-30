@@ -75,6 +75,10 @@ import logcat.LogPriority
 import mihon.bandit.chapter.chapterFilter
 import mihon.bandit.chapter.pickedChapters
 import mihon.bandit.hidden.HiddenManga
+import mihon.bandit.library.ReadingLog
+import mihon.bandit.library.Sitting
+import mihon.bandit.library.seriesKey
+import mihon.bandit.reader.SeenPages
 import mihon.core.metro.AppCoroutineScope
 import mihon.data.cache.ChapterCache
 import tachiyomi.core.common.preference.toggle
@@ -119,6 +123,7 @@ class ReaderViewModel(
     private val getChaptersByMangaId: GetChaptersByMangaId,
     private val getNextChapters: GetNextChapters,
     private val upsertHistory: UpsertHistory,
+    private val readingLog: ReadingLog,
     private val updateChapter: UpdateChapter,
     private val setMangaViewerFlags: SetMangaViewerFlags,
     private val getIncognitoState: GetIncognitoState,
@@ -198,6 +203,8 @@ class ReaderViewModel(
      * The time the chapter was started reading
      */
     private var chapterReadStartTime: Instant? = null
+
+    private val seenPages = SeenPages()
 
     // Serializes the progress writes, which outlive the reader, so they are applied in order
     private val progressWrites = Mutex()
@@ -645,6 +652,7 @@ class ReaderViewModel(
         chapterPageIndex = pageIndex
 
         if ((incognitoMode && !isHidden) || page.status is Page.State.Error) return
+        seenPages.add(page)
 
         val read = readerChapter.chapter.read || readerChapter.pages?.lastIndex == pageIndex
         // A page change in another chapter would replace that chapter's pending save
@@ -742,6 +750,18 @@ class ReaderViewModel(
             chapterReadStartTime = null
 
             upsertHistory.await(HistoryUpdate(chapterId, endTime, sessionReadDuration))
+            manga?.let { manga ->
+                readingLog.add(
+                    Sitting(
+                        series = seriesKey(manga),
+                        chapter = readerChapter.chapter.url,
+                        endedAtMillis = endTime.toEpochMilliseconds(),
+                        durationMillis = sessionReadDuration,
+                        isRead = readerChapter.chapter.read,
+                        pages = seenPages.take(chapterId),
+                    ),
+                )
+            }
         }
     }
 

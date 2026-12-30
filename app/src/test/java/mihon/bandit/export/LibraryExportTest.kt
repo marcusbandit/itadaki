@@ -34,9 +34,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.protobuf.ProtoBuf
 import mihon.bandit.hidden.HiddenManga
+import mihon.bandit.library.HiatusPeriod
 import mihon.bandit.library.HiatusRecord
 import mihon.bandit.library.HiatusStore
 import mihon.bandit.library.ReadingStatus
+import mihon.bandit.library.Sitting
 import mihon.bandit.library.StatusPick
 import mihon.bandit.library.StatusPicks
 import okio.Buffer
@@ -80,6 +82,7 @@ class LibraryExportTest {
 
     private val hiatusStore = mockk<HiatusStore> {
         coEvery { get() } returns mapOf("10 /series/1" to MARKED)
+        every { getPeriods() } returns mapOf("10 /series/1" to listOf(HiatusPeriod(1, 2)))
         coEvery { moveLegacyRecords() } just runs
     }
 
@@ -119,6 +122,9 @@ class LibraryExportTest {
         },
         statusPicks = mockk {
             coEvery { getAll() } returns mapOf("10 /series/1" to StatusPick(ReadingStatus.OnHold, readCount = 1))
+        },
+        readingLog = mockk {
+            coEvery { getAll() } returns listOf(Sitting("10 /series/1", "/series/1/1", 5, 4, isRead = true))
         },
     )
 
@@ -171,6 +177,10 @@ class LibraryExportTest {
         itadaki.getValue("hidden").jsonPrimitive.boolean shouldBe true
         itadaki.getValue("hiatus").jsonObject.getValue("manual").jsonPrimitive.boolean shouldBe true
         itadaki.getValue("statusPick").jsonObject.getValue("status").jsonPrimitive.content shouldBe "OnHold"
+        val hiatusPeriod = itadaki.getValue("hiatusPeriods").jsonArray.single().jsonObject
+        hiatusPeriod.getValue("untilMillis") shouldBe JsonPrimitive(2)
+        val sitting = root.getValue("sittings").jsonArray.single().jsonObject
+        sitting.getValue("chapter").jsonPrimitive.content shouldBe "/series/1/1"
         root.getValue("categories").jsonArray.single().jsonObject.getValue("name").jsonPrimitive.content shouldBe
             "Weekly"
         root.getValue("settings").jsonObject.keys shouldBe SHARED_SETTINGS

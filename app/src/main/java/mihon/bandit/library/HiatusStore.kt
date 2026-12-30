@@ -37,6 +37,14 @@ class HiatusStore(
         deserializer = ::decode,
     )
 
+    /** The hiatuses that are over, which their records don't outlive. */
+    private val periods: Preference<Map<String, List<HiatusPeriod>>> = preferenceStore.getObjectFromString(
+        key = PERIODS_KEY,
+        defaultValue = emptyMap(),
+        serializer = { json.encodeToString(it) },
+        deserializer = ::decodePeriods,
+    )
+
     /** Where the records were kept by manga id, as app state that backups leave out, before they moved. */
     private val legacyPreference: Preference<Map<Long, HiatusRecord>> = preferenceStore.getObjectFromString(
         key = Preference.appStateKey("bandit_hiatus_records"),
@@ -55,6 +63,8 @@ class HiatusStore(
         return preference.get()
     }
 
+    fun getPeriods(): Map</* Key */ String, List<HiatusPeriod>> = periods.get()
+
     fun changes(): Flow<Map</* Key */ String, HiatusRecord>> = preference.changes().onStart { moveLegacyRecords() }
 
     /** Replaces the records with [transform] of the current ones, one caller at a time so no change is lost. */
@@ -64,37 +74,54 @@ class HiatusStore(
     }
 
     /**
-     * Forgets the records of the series [updates] take out of the library, so one added back later starts afresh.
-     * Only the reader takes series out this way; a restore doesn't.
+     * Forgets the records and periods of the series [updates] take out of the library, so one added back later starts
+     * afresh. Only the reader takes series out this way; a restore doesn't.
      */
     suspend fun onUpdate(updates: List<MangaUpdate>) {
         val removedKeys = updates
             .filter { it.isSet(MangaUpdate::favoriteAt) && it.favoriteAt == null }
             .mapNotNullTo(HashSet()) { update -> getManga.await(update.id)?.let(::seriesKey) }
-        if (removedKeys.isNotEmpty()) update { it - removedKeys }
+        if (removedKeys.isEmpty()) return
+        update { it - removedKeys }
+        writePeriods { it - removedKeys }
     }
 
     /**
-     * Carries the record of [from] over to [to] when a series moves to another source. It counts from now, or the
-     * chapters the move has just fetched would end it.
+     * Carries the record and periods of [from] over to [to] when a series moves to another source. The record counts
+     * from now, or the chapters the move has just fetched would end it, so the time before becomes a period.
      */
     suspend fun onMigrate(from: Manga, to: Manga) {
-        val record = get()[seriesKey(from)] ?: return
-        val carried = record.copy(sinceMillis = Clock.System.now().toEpochMilliseconds())
-        update { it + (seriesKey(to) to carried) }
+        val fromKey = seriesKey(from)
+        val toKey = seriesKey(to)
+        val record = get()[fromKey]
+        val carriedPeriods = getPeriods().filterKeys { it == fromKey }.mapKeys { toKey }
+        if (record == null) {
+            writePeriods { it.mergedWith(carriedPeriods) }
+            return
+        }
+        val now = Clock.System.now()
+        val soFar = endedHiatuses(current = mapOf(toKey to record), updated = emptyMap(), now = now)
+        update { it + (toKey to record.copy(sinceMillis = now.toEpochMilliseconds())) }
+        writePeriods { it.mergedWith(carriedPeriods).mergedWith(soFar) }
     }
 
     /**
-     * Adds the records among the restored [preferences] to the current ones and returns the other preferences. A
-     * restore would otherwise replace them, losing the marks made since the backup. The current records win.
+     * Adds the records and periods among the restored [preferences] to the current ones and returns the other
+     * preferences. A restore would otherwise replace them, losing the marks made since the backup. The current records
+     * win.
      */
     suspend fun takeRestored(preferences: List<BackupPreference>): List<BackupPreference> {
-        val (restored, others) = preferences.partition { it.key == KEY }
+        val (restored, others) = preferences.partition { it.key == KEY || it.key == PERIODS_KEY }
         val restoredRecords = restored
+            .filter { it.key == KEY }
             .mapNotNull { (it.value as? StringPreferenceValue)?.value }
             .flatMap { value -> decode(value).entries }
             .associate { it.toPair() }
         if (restoredRecords.isNotEmpty()) update { current -> restoredRecords + current }
+        restored
+            .filter { it.key == PERIODS_KEY }
+            .mapNotNull { (it.value as? StringPreferenceValue)?.value }
+            .forEach { value -> writePeriods { it.mergedWith(decodePeriods(value)) } }
         return others
     }
 
@@ -106,7 +133,20 @@ class HiatusStore(
     private fun write(transform: (Map<String, HiatusRecord>) -> Map<String, HiatusRecord>) {
         val current = preference.get()
         val updated = transform(current)
-        if (updated != current) preference.set(updated)
+        if (updated == current) return
+        writePeriods { it.mergedWith(endedHiatuses(current, updated, Clock.System.now())) }
+        preference.set(updated)
+    }
+
+    private fun decodePeriods(value: String): Map<String, List<HiatusPeriod>> {
+        return runCatching { json.decodeFromString<Map<String, List<HiatusPeriod>>>(value) }.getOrDefault(emptyMap())
+    }
+
+    @Synchronized
+    private fun writePeriods(transform: (Map<String, List<HiatusPeriod>>) -> Map<String, List<HiatusPeriod>>) {
+        val current = periods.get()
+        val updated = transform(current)
+        if (updated != current) periods.set(updated)
     }
 
     /**
@@ -133,5 +173,6 @@ class HiatusStore(
 
     companion object {
         const val KEY = "bandit_hiatus"
+        const val PERIODS_KEY = "bandit_hiatus_periods"
     }
 }

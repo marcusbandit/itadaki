@@ -24,6 +24,9 @@ class HiatusStoreTest {
 
     private val records = InMemoryPreference<Map<String, HiatusRecord>>(HiatusStore.KEY, null, emptyMap())
 
+    private val periods =
+        InMemoryPreference<Map<String, List<HiatusPeriod>>>(HiatusStore.PERIODS_KEY, null, emptyMap())
+
     private val legacyRecords = InMemoryPreference<Map<Long, HiatusRecord>>(LEGACY_KEY, null, emptyMap())
 
     /** The series in the database, by id. */
@@ -31,6 +34,9 @@ class HiatusStoreTest {
 
     private val preferenceStore = mockk<PreferenceStore> {
         every { getObjectFromString(HiatusStore.KEY, any<Map<String, HiatusRecord>>(), any(), any()) } returns records
+        every {
+            getObjectFromString(HiatusStore.PERIODS_KEY, any<Map<String, List<HiatusPeriod>>>(), any(), any())
+        } returns periods
         every { getObjectFromString(LEGACY_KEY, any<Map<Long, HiatusRecord>>(), any(), any()) } returns legacyRecords
     }
 
@@ -97,6 +103,65 @@ class HiatusStoreTest {
     }
 
     @Test
+    fun `a hiatus that ends leaves its period behind`() = runTest {
+        records.set(mapOf("10 /series/1" to MARKED, "10 /series/2" to FROM_SOURCE))
+        val store = launch()
+        val before = Clock.System.now().toEpochMilliseconds()
+
+        store.update { it - "10 /series/1" }
+
+        store.getPeriods().keys shouldBe setOf("10 /series/1")
+        val period = store.getPeriods().getValue("10 /series/1").single()
+        period.fromMillis shouldBe MARKED.sinceMillis
+        (period.untilMillis >= before) shouldBe true
+    }
+
+    @Test
+    fun `a hiatus that goes on leaves no period, but taking the series out of it does`() = runTest {
+        records.set(mapOf("10 /series/1" to MARKED))
+        val store = launch()
+
+        store.update { it.mapValues { (_, record) -> record.copy(manual = false) } }
+        store.getPeriods() shouldBe emptyMap()
+
+        store.update { it.mapValues { (_, record) -> record.copy(keptOut = true) } }
+        store.getPeriods().keys shouldBe setOf("10 /series/1")
+
+        store.update { emptyMap() }
+        store.getPeriods().getValue("10 /series/1").size shouldBe 1
+    }
+
+    @Test
+    fun `a series moved to another source takes its periods along`() = runTest {
+        add(id = 1)
+        records.set(mapOf("10 /series/1" to MARKED))
+        periods.set(mapOf("10 /series/1" to listOf(PERIOD)))
+        val store = launch()
+
+        store.onMigrate(from = database.getValue(1), to = Manga.create().copy(id = 2, source = 20, url = "/series/1"))
+        store.onUpdate(listOf(MangaUpdate(1) { favoriteAt = null }))
+
+        store.getPeriods().keys shouldBe setOf("20 /series/1")
+        store.getPeriods().getValue("20 /series/1").map { it.fromMillis } shouldBe
+            listOf(PERIOD.fromMillis, MARKED.sinceMillis)
+    }
+
+    @Test
+    fun `a restore adds its periods to the current ones`() = runTest {
+        val later = HiatusPeriod(fromMillis = 30, untilMillis = 40)
+        periods.set(mapOf("10 /series/1" to listOf(later)))
+        val restored = Json.encodeToString(mapOf("10 /series/1" to listOf(PERIOD, later)))
+        val store = launch()
+
+        val others = store.takeRestored(
+            listOf(BackupPreference(HiatusStore.PERIODS_KEY, StringPreferenceValue(restored))),
+        )
+
+        others shouldBe emptyList()
+        store.getPeriods() shouldBe mapOf("10 /series/1" to listOf(PERIOD, later))
+    }
+
+    @Test
     fun `a restore adds its records to the current ones`() = runTest {
         records.set(mapOf("10 /series/1" to MARKED))
         val restoredRecords = mapOf("10 /series/1" to FROM_SOURCE, "10 /series/2" to FROM_SOURCE)
@@ -160,6 +225,7 @@ class HiatusStoreTest {
     private companion object {
         val LEGACY_KEY = Preference.appStateKey("bandit_hiatus_records")
         val MARKED = HiatusRecord(1_800_000_000_000, fromReading = true, manual = true)
+        val PERIOD = HiatusPeriod(fromMillis = 10, untilMillis = 20)
         val FROM_SOURCE = HiatusRecord(1_700_000_000_000, fromReading = false)
     }
 }

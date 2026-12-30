@@ -168,9 +168,11 @@ adb exec-out content read --uri content://com.marcusrosado.itadaki.export/librar
 ```
 
 The first is a backup that Itadaki and Mihon can restore. The second holds the same in JSON, with each series' Hiatus,
-Hidden and picked status under `itadaki`. Neither holds tracker logins, other private settings or source settings,
-where extensions keep their logins, so trackers need logging in to again after a restore. Only adb can read them,
-not other apps on the phone. Debug builds answer at `com.marcusrosado.itadaki.dev.export`.
+past hiatuses, Hidden and picked status under `itadaki`, and every time you had a chapter open, with the pages you saw,
+under `sittings`. That list starts with the version that brought it, leaves out incognito mode and hidden series, and
+loses what you delete from History. Backups leave it out. Neither file holds tracker logins, other private settings or
+source settings, where extensions keep their logins, so trackers need logging in to again after a restore. Only adb can
+read them, not other apps on the phone. Debug builds answer at `com.marcusrosado.itadaki.dev.export`.
 
 ## Moving from Mihon Bandit
 
