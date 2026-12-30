@@ -118,7 +118,10 @@ fun LibraryTabsScreen() {
         is CategoryDialog.Delete -> {
             CategoryDeleteDialog(
                 onDismissRequest = categoryViewModel::dismissDialog,
-                onDelete = { categoryViewModel.deleteCategory(dialog.category.id) },
+                onDelete = {
+                    tabsViewModel.onDelete(dialog.category)
+                    categoryViewModel.deleteCategory(dialog.category.id)
+                },
                 category = dialog.category.name,
             )
         }

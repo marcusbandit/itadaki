@@ -274,9 +274,13 @@ class LibrarySettingsStore(
         if (newKey == oldKey) return
         update { settings ->
             val renamed = settings.sections[oldKey]?.let { mapOf(newKey to it) }.orEmpty()
-            // A deleted category that had the new name may have left its settings behind
             settings.copy(sections = settings.sections - oldKey - newKey + renamed)
         }
+    }
+
+    /** Drops the settings of a deleted [category], or a new one with its name would take them over. */
+    fun forget(category: Category) {
+        update { it.copy(sections = it.sections - LibraryLayout.pageKey(category)) }
     }
 
     private fun trackerFilters(): Map<Long, Preference<TriState>> {

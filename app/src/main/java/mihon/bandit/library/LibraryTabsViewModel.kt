@@ -81,6 +81,8 @@ class LibraryTabsViewModel(
         settingsStore.rename(category, name)
     }
 
+    fun onDelete(category: Category) = settingsStore.forget(category)
+
     /**
      * @property allTabs [tabs] and, outside incognito mode, Hidden, whose place is kept without showing it.
      * @property replacedCategories the reader's categories that a section stands in for, which have no tab of their own.
