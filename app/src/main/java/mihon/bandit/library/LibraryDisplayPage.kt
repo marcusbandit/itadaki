@@ -1,6 +1,5 @@
 package mihon.bandit.library
 
-import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -20,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,7 +27,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -48,26 +45,36 @@ import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.model.MangaCover
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.i18n.stringResource as mrStringResource
 
 private const val MAX_COLUMNS = 10
 
-/** How the library looks, with [previewCover] showing what goes on the covers. */
+/**
+ * How a section looks, with [previewCover] showing what goes on the covers. What's above the covers stays there from
+ * one section to the next, so that is the whole library's.
+ */
 @Composable
-internal fun LibraryDisplayPage(preferences: LibraryPreferences, previewCover: MangaCover?) {
-    val displayMode by preferences.displayMode.collectAsState()
+internal fun LibraryDisplayPage(
+    display: DisplayChoice,
+    form: LibraryForm,
+    preferences: LibraryPreferences,
+    previewCover: MangaCover?,
+    onChange: (DisplayChoice) -> Unit,
+) {
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         PageHeading(stringResource(R.string.bandit_display_layout))
-        LayoutChoices(selected = displayMode, onSelect = preferences.displayMode::set)
+        LayoutChoices(
+            selected = display.mode,
+            onSelect = { onChange(display.copy(serializedMode = it.serialize())) },
+        )
 
-        if (displayMode != LibraryDisplayMode.List) {
+        if (display.mode != LibraryDisplayMode.List) {
             PageHeading(stringResource(R.string.bandit_display_columns))
-            ColumnsSlider(preferences)
+            ColumnsSlider(display, isSideways = isSideways(form), onChange = onChange)
         }
 
         PageHeading(stringResource(R.string.bandit_display_on_covers))
-        BadgeSwitches(preferences, previewCover)
+        BadgeSwitches(display, previewCover, onChange)
 
         PageHeading(stringResource(R.string.bandit_display_above_covers))
         SettingsGroup {
@@ -93,16 +100,8 @@ private fun PageHeading(text: String) {
 }
 
 @Composable
-private fun ColumnsSlider(preferences: LibraryPreferences) {
-    val orientation = LocalConfiguration.current.orientation
-    val preference = remember(orientation) {
-        if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            preferences.landscapeColumns
-        } else {
-            preferences.portraitColumns
-        }
-    }
-    val columns by preference.collectAsState()
+private fun ColumnsSlider(display: DisplayChoice, isSideways: Boolean, onChange: (DisplayChoice) -> Unit) {
+    val columns = display.columns(isSideways)
     TrackSlider(
         value = columns,
         valueRange = 0..MAX_COLUMNS,
@@ -110,43 +109,49 @@ private fun ColumnsSlider(preferences: LibraryPreferences) {
         valueText = if (columns > 0) columns.toString() else mrStringResource(MR.strings.label_auto),
         lessLabel = stringResource(R.string.bandit_display_fewer_columns),
         moreLabel = stringResource(R.string.bandit_display_more_columns),
-        onValueChange = preference::set,
+        onValueChange = { onChange(display.withColumns(it, isSideways)) },
         modifier = Modifier.fillMaxWidth().height(48.dp),
     )
 }
 
 @Composable
-private fun BadgeSwitches(preferences: LibraryPreferences, previewCover: MangaCover?) {
+private fun BadgeSwitches(display: DisplayChoice, previewCover: MangaCover?, onChange: (DisplayChoice) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        val hasUnread by preferences.unreadBadge.collectAsState()
-        val hasRating by preferences.ratingBadge.collectAsState()
-        val hasDownloads by preferences.downloadBadge.collectAsState()
-        val hasLocal by preferences.localBadge.collectAsState()
-        val hasLanguage by preferences.languageBadge.collectAsState()
-        val hasReadButton by preferences.showContinueReadingButton.collectAsState()
         BadgePreviewCover(
             cover = previewCover,
-            hasUnread = hasUnread,
-            hasRating = hasRating,
-            hasDownloads = hasDownloads,
-            hasLocal = hasLocal,
-            hasLanguage = hasLanguage,
-            hasReadButton = hasReadButton,
+            hasUnread = display.hasUnread,
+            hasRating = display.hasRating,
+            hasDownloads = display.hasDownloads,
+            hasLocal = display.hasLocal,
+            hasLanguage = display.hasLanguage,
+            hasReadButton = display.hasReadButton,
             // The switches beside it already say all it shows
             modifier = Modifier.width(118.dp).clearAndSetSemantics {},
         )
         SettingsGroup(modifier = Modifier.weight(1f)) {
-            SwitchRow(mrStringResource(MR.strings.action_filter_unread), preferences.unreadBadge)
+            SwitchRow(mrStringResource(MR.strings.action_filter_unread), display.hasUnread) {
+                onChange(display.copy(hasUnread = it))
+            }
             GroupDivider()
-            SwitchRow(stringResource(R.string.bandit_rating_badge), preferences.ratingBadge)
+            SwitchRow(stringResource(R.string.bandit_rating_badge), display.hasRating) {
+                onChange(display.copy(hasRating = it))
+            }
             GroupDivider()
-            SwitchRow(mrStringResource(MR.strings.label_downloaded), preferences.downloadBadge)
+            SwitchRow(mrStringResource(MR.strings.label_downloaded), display.hasDownloads) {
+                onChange(display.copy(hasDownloads = it))
+            }
             GroupDivider()
-            SwitchRow(stringResource(R.string.bandit_display_local), preferences.localBadge)
+            SwitchRow(stringResource(R.string.bandit_display_local), display.hasLocal) {
+                onChange(display.copy(hasLocal = it))
+            }
             GroupDivider()
-            SwitchRow(mrStringResource(MR.strings.action_display_language_badge), preferences.languageBadge)
+            SwitchRow(mrStringResource(MR.strings.action_display_language_badge), display.hasLanguage) {
+                onChange(display.copy(hasLanguage = it))
+            }
             GroupDivider()
-            SwitchRow(stringResource(R.string.bandit_display_read_button), preferences.showContinueReadingButton)
+            SwitchRow(stringResource(R.string.bandit_display_read_button), display.hasReadButton) {
+                onChange(display.copy(hasReadButton = it))
+            }
         }
     }
 }

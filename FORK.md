@@ -77,9 +77,13 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
   refresh, stand in the corner above it, and search in a tall button between them, under your thumb. Its field stands at
   the top of the page. In the library, Caught up and Behind follow the Reading chip in the same row, and the continue
   reading card has the top right to itself.
-- The library's settings open on Sort, from their button or by tapping Library again. On an unfolded phone they are
-  a card over the right half of the covers, which show every change at once. Display draws the layouts, sets the
-  columns, shows on a cover what the badges look like, and turns the continue reading card off.
+- Every section and category of the library has its own sort, filters and display. Their settings open on Sort, from
+  their button or by tapping Library again. Display draws the layouts, sets the columns, shows on a cover what the badges
+  look like, and turns the continue reading card off for the whole library. Lists of covers in Browse have as many
+  columns as All.
+- On an unfolded phone the library's settings are a card over the right half of the covers, which show every change at
+  once. Sort, Filter and Display are each synced with the folded phone, or have their own choices for the unfolded one.
+  Phones that don't unfold don't have that button.
 - A series' page opens at once with the cover and title you tapped, and the rest fills in as it loads. A screen that is
   leaving lets taps through to the one below, so you can open the next series right away.
 - Covers show their titles below them unless you pick another display mode, in the library and in sources.

@@ -7,6 +7,8 @@
     <string name="bandit_sort_up_next">Up next</string>
     <string name="bandit_rating_badge">My rating</string>
     <string name="bandit_choose_updates">Choose what to update</string>
+    <string name="bandit_settings_synced">Synced with folded</string>
+    <string name="bandit_settings_not_synced">Not synced with folded</string>
     <string name="bandit_display_layout">Layout</string>
     <string name="bandit_display_compact">Compact</string>
     <string name="bandit_display_comfortable">Comfortable</string>

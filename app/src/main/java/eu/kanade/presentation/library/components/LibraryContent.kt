@@ -17,17 +17,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
-import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.tachiyomi.ui.library.LibraryItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mihon.bandit.library.CollapsingCard
+import mihon.bandit.library.DisplayChoice
 import mihon.bandit.library.KeepCurrentPage
 import mihon.bandit.library.ReadingSectionTabs
 import mihon.bandit.library.rememberCollapsingCardBehavior
 import mihon.bandit.ui.endsEmptySearchOnPress
 import tachiyomi.domain.category.model.Category
-import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.presentation.core.components.material.PullRefresh
 import kotlin.time.Duration.Companion.seconds
@@ -40,18 +39,18 @@ fun LibraryContent(
     selection: Set<Long>,
     contentPadding: PaddingValues,
     currentPage: Int,
-    hasActiveFilters: Boolean,
+    hasActiveFilters: (Category) -> Boolean,
     showPageTabs: Boolean,
     onChangeCurrentPage: (Int) -> Unit,
     onClickManga: (Long) -> Unit,
-    onContinueReadingClicked: ((LibraryManga) -> Unit)?,
+    onContinueReadingClicked: (LibraryManga) -> Unit,
     onToggleSelection: (Category, LibraryManga) -> Unit,
     onToggleRangeSelection: (Category, LibraryManga) -> Unit,
     onRefresh: suspend () -> Boolean,
     onGlobalSearchClicked: () -> Unit,
     getItemCountForCategory: (Category) -> Int?,
-    getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
-    getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
+    getDisplay: (Category) -> DisplayChoice,
+    isSideways: Boolean,
     getItemsForCategory: (Category) -> List<LibraryItem>,
 ) {
     Column(
@@ -107,8 +106,8 @@ fun LibraryContent(
                     searchQuery = searchQuery,
                     onGlobalSearchClicked = onGlobalSearchClicked,
                     getCategoryForPage = { page -> categories[page] },
-                    getDisplayMode = getDisplayMode,
-                    getColumnsForOrientation = getColumnsForOrientation,
+                    getDisplay = getDisplay,
+                    isSideways = isSideways,
                     getItemsForCategory = getItemsForCategory,
                     onClickManga = { category, manga ->
                         if (selection.isNotEmpty()) {

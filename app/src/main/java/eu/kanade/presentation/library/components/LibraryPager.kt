@@ -1,6 +1,5 @@
 package eu.kanade.presentation.library.components
 
-import android.content.res.Configuration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,15 +10,13 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
-import eu.kanade.core.preference.PreferenceMutableState
+import androidx.compose.ui.util.fastMap
 import eu.kanade.tachiyomi.ui.library.LibraryItem
+import mihon.bandit.library.DisplayChoice
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryManga
@@ -31,17 +28,17 @@ import tachiyomi.presentation.core.util.plus
 fun LibraryPager(
     state: PagerState,
     contentPadding: PaddingValues,
-    hasActiveFilters: Boolean,
+    hasActiveFilters: (Category) -> Boolean,
     selection: Set<Long>,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
     getCategoryForPage: (Int) -> Category,
-    getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
-    getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
+    getDisplay: (Category) -> DisplayChoice,
+    isSideways: Boolean,
     getItemsForCategory: (Category) -> List<LibraryItem>,
     onClickManga: (Category, LibraryManga) -> Unit,
     onLongClickManga: (Category, LibraryManga) -> Unit,
-    onClickContinueReading: ((LibraryManga) -> Unit)?,
+    onClickContinueReading: (LibraryManga) -> Unit,
 ) {
     HorizontalPager(
         modifier = Modifier.fillMaxSize(),
@@ -53,27 +50,25 @@ fun LibraryPager(
             return@HorizontalPager
         }
         val category = getCategoryForPage(page)
-        val items = getItemsForCategory(category)
+        val display = getDisplay(category)
+        val allItems = getItemsForCategory(category)
+        val items = remember(allItems, display) {
+            allItems.fastMap { it.copy(badges = display.pick(it.badges)) }
+        }
 
         if (items.isEmpty()) {
             LibraryPagerEmptyScreen(
                 searchQuery = searchQuery,
-                hasActiveFilters = hasActiveFilters,
+                hasActiveFilters = hasActiveFilters(category),
                 contentPadding = contentPadding,
                 onGlobalSearchClicked = onGlobalSearchClicked,
             )
             return@HorizontalPager
         }
 
-        val displayMode by getDisplayMode(page)
-        val columns by if (displayMode != LibraryDisplayMode.List) {
-            val configuration = LocalConfiguration.current
-            val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-
-            remember(isLandscape) { getColumnsForOrientation(isLandscape) }
-        } else {
-            remember { mutableIntStateOf(0) }
-        }
+        val displayMode = display.mode
+        val columns = display.columns(isSideways)
+        val onClickContinueReading = onClickContinueReading.takeIf { display.hasReadButton }
 
         val onClickManga: (LibraryManga) -> Unit = { onClickManga(category, it) }
         val onLongClickManga: (LibraryManga) -> Unit = { onLongClickManga(category, it) }

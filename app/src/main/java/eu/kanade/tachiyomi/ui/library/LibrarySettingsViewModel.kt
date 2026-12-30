@@ -10,16 +10,16 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-import tachiyomi.core.common.preference.Preference
-import tachiyomi.core.common.preference.TriState
-import tachiyomi.core.common.preference.getAndSet
-import tachiyomi.domain.category.interactor.SetDisplayMode
-import tachiyomi.domain.category.interactor.SetSortModeForCategory
+import mihon.bandit.library.DisplayChoice
+import mihon.bandit.library.FilterChoice
+import mihon.bandit.library.LibraryForm
+import mihon.bandit.library.LibrarySettingsPage
+import mihon.bandit.library.LibrarySettingsStore
+import mihon.bandit.library.SortChoice
 import tachiyomi.domain.category.model.Category
-import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibrarySort
 import tachiyomi.domain.library.service.LibraryPreferences
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
 
 @Inject
@@ -28,8 +28,7 @@ import kotlin.time.Duration.Companion.seconds
 class LibrarySettingsViewModel(
     val preferences: BasePreferences,
     val libraryPreferences: LibraryPreferences,
-    private val setDisplayMode: SetDisplayMode,
-    private val setSortModeForCategory: SetSortModeForCategory,
+    private val librarySettingsStore: LibrarySettingsStore,
     trackerManager: TrackerManager,
 ) : ViewModel() {
 
@@ -40,23 +39,29 @@ class LibrarySettingsViewModel(
             initialValue = trackerManager.loggedInTrackers(),
         )
 
-    fun toggleFilter(preference: (LibraryPreferences) -> Preference<TriState>) {
-        preference(libraryPreferences).getAndSet {
-            it.next()
-        }
+    val librarySettings = librarySettingsStore.changes()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds),
+            initialValue = librarySettingsStore.get(),
+        )
+
+    fun changeFilters(category: Category, form: LibraryForm, change: (FilterChoice) -> FilterChoice) {
+        librarySettingsStore.update { it.withFilters(category, form, change(it.filters(category, form))) }
     }
 
-    fun toggleTracker(id: Int) {
-        toggleFilter { libraryPreferences.filterTracking(id) }
+    fun setDisplay(category: Category, form: LibraryForm, display: DisplayChoice) {
+        librarySettingsStore.update { it.withDisplay(category, form, display) }
     }
 
-    fun setDisplayMode(mode: LibraryDisplayMode) {
-        setDisplayMode.await(mode)
+    fun setSynced(category: Category, page: LibrarySettingsPage, isSynced: Boolean) {
+        librarySettingsStore.update { it.withSynced(category, page, isSynced) }
     }
 
-    fun setSort(category: Category?, mode: LibrarySort.Type, direction: LibrarySort.Direction) {
-        viewModelScope.launch {
-            setSortModeForCategory.await(category, mode, direction)
+    fun setSort(category: Category, form: LibraryForm, mode: LibrarySort.Type, direction: LibrarySort.Direction) {
+        librarySettingsStore.update {
+            val seed = if (mode == LibrarySort.Type.Random) Random.nextInt() else it.sort(category, form).randomSeed
+            it.withSort(category, form, SortChoice(LibrarySort(mode, direction), seed))
         }
     }
 }

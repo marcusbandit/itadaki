@@ -3,11 +3,13 @@ package eu.kanade.tachiyomi.ui.library
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -37,12 +39,14 @@ import kotlinx.coroutines.launch
 import mihon.bandit.hidden.hideSelectionAction
 import mihon.bandit.library.ChangeCategoryDialog
 import mihon.bandit.library.LibraryHeader
-import mihon.bandit.library.ReadingSection
+import mihon.bandit.library.LibrarySettingsPage
 import mihon.bandit.library.UpdateLibraryButton
 import mihon.bandit.library.WithSettingsPanel
 import mihon.bandit.library.continueReadingCard
+import mihon.bandit.library.currentLibraryForm
 import mihon.bandit.library.hiatusSelectionAction
 import mihon.bandit.library.isContinueReadingLoading
+import mihon.bandit.library.isSideways
 import mihon.bandit.ui.LocalSideActions
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.GlobalSearchRoute
@@ -88,7 +92,15 @@ fun LibraryTab() {
     )
     val isLoading = state.isLoading || isContinueReadingLoading()
     val isPanelOpen = isWide && state.dialog is LibraryViewModel.Dialog.SettingsSheet
-    val settingsCategory = ReadingSection.settingsCategory(state.activeCategory, state.libraryData.categories)
+    val form = currentLibraryForm()
+    val isSideways = isSideways(form)
+    val librarySettings by settingsViewModel.librarySettings.collectAsStateWithLifecycle()
+    LaunchedEffect(form) { viewModel.setForm(form) }
+    val hasTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty()
+    // The card and the dialog share it, so that folding the phone doesn't turn the page
+    val settingsPagerState = key(state.dialog is LibraryViewModel.Dialog.SettingsSheet) {
+        rememberPagerState { LibrarySettingsPage.entries.size }
+    }
     val previewCover = state.libraryData.shownFavorites.firstOrNull()?.libraryManga?.manga?.asMangaCover()
     val toggleSettings = { if (isPanelOpen) viewModel.closeDialog() else viewModel.showSettingsDialog() }
 
@@ -172,14 +184,19 @@ fun LibraryTab() {
     ) { contentPadding ->
         WithSettingsPanel(
             isOpen = isPanelOpen,
+            hasTabs = hasTabs,
             contentPadding = contentPadding,
             panel = {
-                LibrarySettingsPages(
-                    onClose = viewModel::closeDialog,
-                    viewModel = settingsViewModel,
-                    category = settingsCategory,
-                    previewCover = previewCover,
-                )
+                state.activeCategory?.let { category ->
+                    LibrarySettingsPages(
+                        onClose = viewModel::closeDialog,
+                        viewModel = settingsViewModel,
+                        category = category,
+                        form = form,
+                        pagerState = settingsPagerState,
+                        previewCover = previewCover,
+                    )
+                }
             },
         ) {
             when {
@@ -208,8 +225,8 @@ fun LibraryTab() {
                         selection = state.selection,
                         contentPadding = contentPadding,
                         currentPage = state.coercedActiveCategoryIndex,
-                        hasActiveFilters = state.hasActiveFilters,
-                        showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
+                        hasActiveFilters = { it.id in state.filteredCategoryIds },
+                        showPageTabs = hasTabs,
                         onChangeCurrentPage = viewModel::updateActiveCategoryIndex,
                         onClickManga = { navigator.push(MangaRoute(it)) },
                         onContinueReadingClicked = { it: LibraryManga ->
@@ -223,8 +240,7 @@ fun LibraryTab() {
                                     snackbarHostState.showSnackbar(context.stringResource(MR.strings.no_next_chapter))
                                 }
                             }
-                            Unit
-                        }.takeIf { state.showMangaContinueButton },
+                        },
                         onToggleSelection = viewModel::toggleSelection,
                         onToggleRangeSelection = { category, manga ->
                             viewModel.toggleRangeSelection(category, manga)
@@ -235,8 +251,8 @@ fun LibraryTab() {
                             navigator.push(GlobalSearchRoute(viewModel.state.value.searchQuery ?: ""))
                         },
                         getItemCountForCategory = { state.getItemCountForCategory(it) },
-                        getDisplayMode = { viewModel.getDisplayMode() },
-                        getColumnsForOrientation = { viewModel.getColumnsForOrientation(it) },
+                        getDisplay = { librarySettings.display(it, form) },
+                        isSideways = isSideways,
                         getItemsForCategory = { state.getItemsForCategory(it) },
                     )
                 }
@@ -247,12 +263,16 @@ fun LibraryTab() {
     val onDismissRequest = viewModel::closeDialog
     when (val dialog = state.dialog) {
         is LibraryViewModel.Dialog.SettingsSheet -> if (!isPanelOpen) {
-            LibrarySettingsDialog(
-                onDismissRequest = onDismissRequest,
-                viewModel = settingsViewModel,
-                category = settingsCategory,
-                previewCover = previewCover,
-            )
+            state.activeCategory?.let { category ->
+                LibrarySettingsDialog(
+                    onDismissRequest = onDismissRequest,
+                    viewModel = settingsViewModel,
+                    category = category,
+                    form = form,
+                    pagerState = settingsPagerState,
+                    previewCover = previewCover,
+                )
+            }
         }
         is LibraryViewModel.Dialog.ChangeCategory -> {
             ChangeCategoryDialog(

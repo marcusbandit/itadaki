@@ -22,10 +22,14 @@ import androidx.compose.ui.unit.dp
 
 private val PanelElevation = 6.dp
 
-/** Slides [panel] in as a card over the right half of [content] while it's [isOpen]. */
+/**
+ * Slides [panel] in as a card over the right half of [content] while it's [isOpen]. With [hasTabs] it leaves the
+ * library's tabs in view, which say whose settings these are.
+ */
 @Composable
 internal fun WithSettingsPanel(
     isOpen: Boolean,
+    hasTabs: Boolean,
     contentPadding: PaddingValues,
     panel: @Composable () -> Unit,
     content: @Composable () -> Unit,
@@ -40,7 +44,7 @@ internal fun WithSettingsPanel(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(
-                    top = contentPadding.calculateTopPadding() + 4.dp,
+                    top = contentPadding.calculateTopPadding() + (if (hasTabs) SectionTabsHeight else 0.dp) + 4.dp,
                     end = endPadding + RightHalfMargin,
                     bottom = contentPadding.calculateBottomPadding() + RightHalfMargin,
                 ),

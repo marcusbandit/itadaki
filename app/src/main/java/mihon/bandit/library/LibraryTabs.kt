@@ -98,7 +98,7 @@ data class LibraryLayout(
 
     companion object {
         private const val CATEGORY_PREFIX = "category/"
-        private val ALL_KEY = sectionKey(ReadingSection.All)
+        internal val ALL_KEY = sectionKey(ReadingSection.All)
 
         /** Whether a category called [name] is one that All, shown as [allLabel], stands in for. */
         fun isNamedAll(name: String, allLabel: String): Boolean = name.trim().equals(allLabel, ignoreCase = true)

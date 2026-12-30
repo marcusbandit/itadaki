@@ -19,10 +19,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import mihon.presentation.core.util.isTabletUi
 import tachiyomi.presentation.core.components.material.LocalFloatingBarInsets
 
 /** From here there's room for a tab's buttons above the upright tab bar. */
 private val SideActionsMinHeight = 640.dp
+
+/** Whether the window is wide and tall enough for the tab bar to stand upright with a tab's buttons above it. */
+@Composable
+internal fun hasSideActions(): Boolean {
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    return isTabletUi() && windowHeight >= SideActionsMinHeight
+}
 
 /**
  * Shows [sideTabs] upright beside [content], or [floatingTabs] over the bottom of it, whose scaffolds keep room for them
@@ -36,7 +44,7 @@ internal fun TabBarLayout(
     floatingTabs: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val hasSideActions = hasSideActions()
     val sideActions = remember { SideActions() }
     Surface(color = MaterialTheme.colorScheme.background) {
         Row {
@@ -56,7 +64,7 @@ internal fun TabBarLayout(
                 // In one place for both bars, or its saved state would be lost when the phone folds
                 CompositionLocalProvider(
                     LocalFloatingBarInsets provides if (isUpright) WindowInsets() else FloatingBarInsets,
-                    LocalSideActions provides sideActions.takeIf { isUpright && windowHeight >= SideActionsMinHeight },
+                    LocalSideActions provides sideActions.takeIf { hasSideActions },
                     content = content,
                 )
                 if (!isUpright) {

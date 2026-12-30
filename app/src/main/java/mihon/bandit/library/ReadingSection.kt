@@ -1,7 +1,6 @@
 package mihon.bandit.library
 
 import dev.icerock.moko.resources.StringResource
-import tachiyomi.domain.category.model.Category
 import tachiyomi.i18n.MR
 
 /** Where a library entry stands for the reader, from its tracker, its own category or its read progress. */
@@ -35,14 +34,5 @@ enum class ReadingSection(val categoryId: Long, val status: ReadingStatus?) {
 
     companion object {
         fun fromCategoryId(categoryId: Long): ReadingSection? = entries.find { it.categoryId == categoryId }
-
-        /**
-         * The category whose display settings apply while [active] is shown. Sections share the default category's,
-         * since a sort set on a virtual category would otherwise overwrite every category's sort.
-         */
-        fun settingsCategory(active: Category?, categories: List<Category>): Category? {
-            if (active == null || fromCategoryId(active.id) == null) return active
-            return categories.find { it.isSystemCategory }
-        }
     }
 }

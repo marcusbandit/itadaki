@@ -231,7 +231,7 @@ class ReadingSections(
         return sections.filterKeys { it.id in setAside }.values.flatten().toSet()
     }
 
-    /** Every section as a virtual category, with the display settings of the default one among [categories]. */
+    /** Every section as a virtual category, sorted like the default one among [categories] until the reader sorts it. */
     fun sectionCategories(categories: List<Category>): List<Category> {
         val flags = categories.find { it.isSystemCategory }?.flags ?: 0L
         return ReadingSection.entries.map { section ->

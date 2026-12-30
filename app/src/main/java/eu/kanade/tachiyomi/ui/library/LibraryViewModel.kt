@@ -11,8 +11,6 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import eu.kanade.core.preference.PreferenceMutableState
-import eu.kanade.core.preference.asState
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.chapter.interactor.SetReadStatus
 import eu.kanade.domain.manga.interactor.UpdateManga
@@ -44,7 +42,12 @@ import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import mihon.bandit.chapter.chapterFilter
 import mihon.bandit.chapter.pickedChapters
+import mihon.bandit.library.FilterChoice
+import mihon.bandit.library.LibraryForm
+import mihon.bandit.library.LibrarySettings
+import mihon.bandit.library.LibrarySettingsStore
 import mihon.bandit.library.ReadingSections
+import mihon.bandit.library.SectionOrders
 import mihon.bandit.library.UpNext
 import mihon.bandit.library.UpNextDefault
 import mihon.bandit.library.UpNextHistory
@@ -64,10 +67,8 @@ import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.service.getChapterSort
 import tachiyomi.domain.history.interactor.GetNextChapters
-import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.model.LibrarySort
-import tachiyomi.domain.library.model.sort
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.model.Manga
@@ -105,6 +106,7 @@ class LibraryViewModel(
     private val readingSections: ReadingSections,
     private val upNextDefault: UpNextDefault,
     private val upNextHistory: UpNextHistory,
+    private val librarySettingsStore: LibrarySettingsStore,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -121,37 +123,23 @@ class LibraryViewModel(
     private val displayPreferences = combine(
         libraryPreferences.categoryTabs.changes(),
         libraryPreferences.categoryNumberOfItems.changes(),
-        libraryPreferences.showContinueReadingButton.changes(),
         ::DisplayPreferences,
     )
 
-    private val hasActiveFilters = combine(
-        getLibraryItemPreferencesFlow(),
-        getTrackingFiltersFlow(),
-    ) { prefs, trackFilters ->
-        listOf(
-            prefs.filterDownloaded,
-            prefs.filterUnread,
-            prefs.filterStarted,
-            prefs.filterBookmarked,
-            prefs.filterCompleted,
-            prefs.filterIntervalCustom,
-            *trackFilters.values.toTypedArray(),
-        )
-            .any { it != TriState.DISABLED }
-    }
+    private val form = MutableStateFlow(LibraryForm.Folded)
+
+    private val loggedInTrackerIds = trackerManager.loggedInTrackersFlow()
+        .map { trackers -> trackers.mapTo(HashSet()) { it.id } }
+        .distinctUntilChanged()
+
+    // Without how the covers look, so that changing that doesn't filter and sort the whole library again
+    private val sectionOrders = combine(librarySettingsStore.changes(), form, LibrarySettings::ordersIn)
         .distinctUntilChanged()
 
     // Tracks are only used by tracker filters, the tracker score sort and the rating badge, and loading every track is
     // slow on large libraries
-    private val tracks = combine(
-        getCategories.subscribe(),
-        getTrackingFiltersFlow(),
-        libraryPreferences.ratingBadge.changes(),
-    ) { categories, trackingFilters, showRatings ->
-        showRatings ||
-            trackingFilters.values.any { it != TriState.DISABLED } ||
-            categories.any { it.sort.type == LibrarySort.Type.TrackerMean }
+    private val tracks = combine(getCategories.subscribe(), librarySettingsStore.changes()) { categories, settings ->
+        settings.showsRatings || settings.needsTracks(categories)
     }
         .distinctUntilChanged()
         .flatMapLatest { needsTracks -> if (needsTracks) getTracksPerManga.subscribe() else flowOf(emptyMap()) }
@@ -161,26 +149,23 @@ class LibraryViewModel(
     private val library = combine(
         getCategories.subscribe(),
         getFavoritesFlow(),
-        combine(tracks, getTrackingFiltersFlow(), ::Pair),
-        getLibraryItemPreferencesFlow(),
-    ) { categories, favorites, (tracksMap, trackingFilters), itemPreferences ->
-        val showSystemCategory = favorites.any { it.libraryManga.categories.contains(0) }
-        val filteredFavorites = favorites
-            .applyFilters(tracksMap, trackingFilters, itemPreferences)
-            .let { if (itemPreferences.ratingBadge) it.withRatings(tracksMap, trackingFilters.keys) else it }
-
+        tracks,
+        loggedInTrackerIds,
+    ) { categories, favorites, tracksMap, loggedInTrackerIds ->
         LibraryData(
             isInitialized = true,
-            showSystemCategory = showSystemCategory,
+            showSystemCategory = favorites.any { it.libraryManga.categories.contains(0) },
             categories = categories,
-            favorites = filteredFavorites,
+            favorites = favorites.withRatings(tracksMap, loggedInTrackerIds),
             tracksMap = tracksMap,
-            loggedInTrackerIds = trackingFilters.keys,
+            loggedInTrackerIds = loggedInTrackerIds,
         )
     }
         .distinctUntilChanged()
         .combine(readingSections.subscribe(), ::Pair)
-        .combine(upNextHistory.subscribe()) { (data, sectionInputs), upNext ->
+        .combine(
+            combine(upNextHistory.subscribe(), sectionOrders, getLibraryItemPreferencesFlow(), ::Triple),
+        ) { (data, sectionInputs), (upNext, orders, itemPreferences) ->
             val sections = readingSections.group(data.favorites, sectionInputs, data.categories)
             val ownCategories = readingSections.withoutSectionCategories(data.categories)
             val (hiddenFavorites, shownFavorites) = data.favorites.partition { it.id in sectionInputs.hiddenIds }
@@ -193,14 +178,20 @@ class LibraryViewModel(
             )
             Library(
                 data = data.copy(hiddenIds = sectionInputs.hiddenIds),
-                groupedFavorites = groupedFavorites.applySort(
-                    favoritesById = data.favoritesById,
-                    trackMap = data.tracksMap,
-                    loggedInTrackerIds = data.loggedInTrackerIds,
-                    setAsideIds = readingSections.setAsideIds(sections),
-                    upNext = upNext,
-                ),
+                groupedFavorites = groupedFavorites
+                    .applySectionFilters(data, orders, itemPreferences)
+                    .applySort(
+                        favoritesById = data.favoritesById,
+                        trackMap = data.tracksMap,
+                        loggedInTrackerIds = data.loggedInTrackerIds,
+                        setAsideIds = readingSections.setAsideIds(sections),
+                        upNext = upNext,
+                        orders = orders,
+                    ),
                 startPage = sectionInputs.layout.startPage(groupedFavorites.keys),
+                filteredCategoryIds = groupedFavorites.keys
+                    .filter { orders.filters(it).isActive(data.loggedInTrackerIds) }
+                    .mapTo(HashSet()) { it.id },
             )
         }
         .onStart { upNextDefault.setOnce() }
@@ -216,16 +207,15 @@ class LibraryViewModel(
     val state: StateFlow<State> = combine(
         searchedLibrary,
         combine(searchQuery, selection, dialog, ::Triple),
-        combine(activeCategoryIndex, displayPreferences, hasActiveFilters, ::Triple),
-    ) { library, (searchQuery, selection, dialog), (activeCategoryIndex, display, hasActiveFilters) ->
+        combine(activeCategoryIndex, displayPreferences, ::Pair),
+    ) { library, (searchQuery, selection, dialog), (activeCategoryIndex, display) ->
         State(
             isLoading = library == null,
             searchQuery = searchQuery,
             selection = selection,
-            hasActiveFilters = hasActiveFilters,
+            filteredCategoryIds = library?.filteredCategoryIds.orEmpty(),
             showCategoryTabs = display.showCategoryTabs,
             showMangaCount = display.showMangaCount,
-            showMangaContinueButton = display.showMangaContinueButton,
             dialog = dialog,
             libraryData = library?.data ?: LibraryData(),
             activeCategoryIndex = activeCategoryIndex ?: library?.startPage ?: 0,
@@ -237,13 +227,13 @@ class LibraryViewModel(
     private data class DisplayPreferences(
         val showCategoryTabs: Boolean,
         val showMangaCount: Boolean,
-        val showMangaContinueButton: Boolean,
     )
 
     private data class Library(
         val data: LibraryData,
         val groupedFavorites: Map<Category, List</* LibraryItem */ Long>>,
         val startPage: Int,
+        val filteredCategoryIds: Set</* Category */ Long>,
     ) {
         fun search(query: QueryNode): Library {
             val matches = data.favorites.filter { query.matches(it) }.mapTo(HashSet()) { it.id }
@@ -254,16 +244,17 @@ class LibraryViewModel(
     private fun List<LibraryItem>.applyFilters(
         trackMap: Map<Long, List<Track>>,
         trackingFilter: Map<Long, TriState>,
+        filters: FilterChoice,
         preferences: ItemPreferences,
     ): List<LibraryItem> {
         val downloadedOnly = preferences.globalFilterDownloaded
         val skipOutsideReleasePeriod = preferences.skipOutsideReleasePeriod
-        val filterDownloaded = if (downloadedOnly) TriState.ENABLED_IS else preferences.filterDownloaded
-        val filterUnread = preferences.filterUnread
-        val filterStarted = preferences.filterStarted
-        val filterBookmarked = preferences.filterBookmarked
-        val filterCompleted = preferences.filterCompleted
-        val filterIntervalCustom = preferences.filterIntervalCustom
+        val filterDownloaded = if (downloadedOnly) TriState.ENABLED_IS else filters.downloaded
+        val filterUnread = filters.unread
+        val filterStarted = filters.started
+        val filterBookmarked = filters.bookmarked
+        val filterCompleted = filters.completed
+        val filterIntervalCustom = filters.intervalCustom
 
         val isNotLoggedInAnyTrack = trackingFilter.isEmpty()
 
@@ -321,6 +312,23 @@ class LibraryViewModel(
         }
     }
 
+    /** Leaves in each category the entries that its own filters let through. */
+    private fun Map<Category, List</* LibraryItem */ Long>>.applySectionFilters(
+        data: LibraryData,
+        orders: SectionOrders,
+        preferences: ItemPreferences,
+    ): Map<Category, List</* LibraryItem */ Long>> = mapValues { (category, ids) ->
+        val filters = orders.filters(category)
+        ids.mapNotNull { data.favoritesById[it] }
+            .applyFilters(
+                trackMap = data.tracksMap,
+                trackingFilter = data.loggedInTrackerIds.associateWith(filters::tracker),
+                filters = filters,
+                preferences = preferences,
+            )
+            .fastMap { it.id }
+    }
+
     private fun List<LibraryItem>.withRatings(
         tracksMap: Map<Long, List<Track>>,
         loggedInTrackerIds: Set<Long>,
@@ -357,6 +365,7 @@ class LibraryViewModel(
         loggedInTrackerIds: Set<Long>,
         setAsideIds: Set</* Manga */ Long>,
         upNext: UpNext,
+        orders: SectionOrders,
     ): Map<Category, List</* LibraryItem */ Long>> {
         // The collator already ignores case, and lowercasing on every comparison is slow on large libraries
         val sortAlphabetically: (LibraryItem, LibraryItem) -> Int = { manga1, manga2 ->
@@ -424,14 +433,16 @@ class LibraryViewModel(
         }
 
         return mapValues { (key, value) ->
-            if (key.sort.type == LibrarySort.Type.Random) {
-                return@mapValues value.shuffled(Random(libraryPreferences.randomSortSeed.get()))
+            val choice = orders.sort(key)
+            val sort = choice.sort
+            if (sort.type == LibrarySort.Type.Random) {
+                return@mapValues value.shuffled(Random(choice.randomSeed))
             }
 
             val manga = value.mapNotNull { favoritesById[it] }
 
-            val comparator = key.sort.comparator()
-                .let { if (key.sort.isAscending) it else it.reversed() }
+            val comparator = sort.comparator()
+                .let { if (sort.isAscending) it else it.reversed() }
                 .thenComparator(sortAlphabetically)
 
             manga.sortedWith(comparator).map { it.id }
@@ -440,35 +451,12 @@ class LibraryViewModel(
 
     private fun getLibraryItemPreferencesFlow(): Flow<ItemPreferences> {
         return combine(
-            libraryPreferences.downloadBadge.changes(),
-            libraryPreferences.unreadBadge.changes(),
-            libraryPreferences.localBadge.changes(),
-            libraryPreferences.languageBadge.changes(),
             libraryPreferences.autoUpdateMangaRestrictions.changes(),
-
             preferences.downloadedOnly.changes(),
-            libraryPreferences.filterDownloaded.changes(),
-            libraryPreferences.filterUnread.changes(),
-            libraryPreferences.filterStarted.changes(),
-            libraryPreferences.filterBookmarked.changes(),
-            libraryPreferences.filterCompleted.changes(),
-            libraryPreferences.filterIntervalCustom.changes(),
-            libraryPreferences.ratingBadge.changes(),
-        ) {
+        ) { restrictions, downloadedOnly ->
             ItemPreferences(
-                downloadBadge = it[0] as Boolean,
-                unreadBadge = it[1] as Boolean,
-                localBadge = it[2] as Boolean,
-                languageBadge = it[3] as Boolean,
-                skipOutsideReleasePeriod = LibraryPreferences.MANGA_OUTSIDE_RELEASE_PERIOD in (it[4] as Set<*>),
-                globalFilterDownloaded = it[5] as Boolean,
-                filterDownloaded = it[6] as TriState,
-                filterUnread = it[7] as TriState,
-                filterStarted = it[8] as TriState,
-                filterBookmarked = it[9] as TriState,
-                filterCompleted = it[10] as TriState,
-                filterIntervalCustom = it[11] as TriState,
-                ratingBadge = it[12] as Boolean,
+                skipOutsideReleasePeriod = LibraryPreferences.MANGA_OUTSIDE_RELEASE_PERIOD in restrictions,
+                globalFilterDownloaded = downloadedOnly,
             )
         }
     }
@@ -476,9 +464,8 @@ class LibraryViewModel(
     private fun getFavoritesFlow(): Flow<List<LibraryItem>> {
         return combine(
             getLibraryManga.subscribe(),
-            getLibraryItemPreferencesFlow(),
             downloadCache.changes.pausedWhileUnsubscribed(),
-        ) { libraryManga, preferences, _ ->
+        ) { libraryManga, _ ->
             val sources = libraryManga
                 .mapTo(mutableSetOf()) { it.manga.source }
                 .associateWith { sourceManager.getOrStub(it) }
@@ -494,46 +481,12 @@ class LibraryViewModel(
                     sourceName = source.name.lowercase(),
                     sourceLanguage = source.legacyLang,
                     badges = LibraryItem.Badges(
-                        downloadCount = if (preferences.downloadBadge) {
-                            downloadCount
-                        } else {
-                            0
-                        },
-                        unreadCount = if (preferences.unreadBadge) {
-                            manga.unreadCount
-                        } else {
-                            0
-                        },
-                        isLocal = if (preferences.localBadge) {
-                            manga.manga.isLocal()
-                        } else {
-                            false
-                        },
-                        sourceLanguage = if (preferences.languageBadge) {
-                            source.legacyLang
-                        } else {
-                            ""
-                        },
+                        downloadCount = downloadCount,
+                        unreadCount = manga.unreadCount,
+                        isLocal = manga.manga.isLocal(),
+                        sourceLanguage = source.legacyLang,
                     ),
                 )
-            }
-        }
-    }
-
-    /**
-     * Flow of tracking filter preferences
-     *
-     * @return map of track id with the filter value
-     */
-    private fun getTrackingFiltersFlow(): Flow<Map<Long, TriState>> {
-        return trackerManager.loggedInTrackersFlow().flatMapLatest { loggedInTrackers ->
-            if (loggedInTrackers.isEmpty()) {
-                flowOf(emptyMap())
-            } else {
-                val filterFlows = loggedInTrackers.map { tracker ->
-                    libraryPreferences.filterTracking(tracker.id.toInt()).changes().map { tracker.id to it }
-                }
-                combine(filterFlows) { it.toMap() }
             }
         }
     }
@@ -676,13 +629,8 @@ class LibraryViewModel(
         }
     }
 
-    fun getDisplayMode(): PreferenceMutableState<LibraryDisplayMode> {
-        return libraryPreferences.displayMode.asState(viewModelScope)
-    }
-
-    fun getColumnsForOrientation(isLandscape: Boolean): PreferenceMutableState<Int> {
-        return (if (isLandscape) libraryPreferences.landscapeColumns else libraryPreferences.portraitColumns)
-            .asState(viewModelScope)
+    fun setForm(form: LibraryForm) {
+        this.form.value = form
     }
 
     fun getRandomLibraryItemForCurrentCategory(): LibraryItem? {
@@ -842,20 +790,8 @@ class LibraryViewModel(
 
     @Immutable
     private data class ItemPreferences(
-        val downloadBadge: Boolean,
-        val unreadBadge: Boolean,
-        val localBadge: Boolean,
-        val languageBadge: Boolean,
         val skipOutsideReleasePeriod: Boolean,
-
         val globalFilterDownloaded: Boolean,
-        val filterDownloaded: TriState,
-        val filterUnread: TriState,
-        val filterStarted: TriState,
-        val filterBookmarked: TriState,
-        val filterCompleted: TriState,
-        val filterIntervalCustom: TriState,
-        val ratingBadge: Boolean,
     )
 
     @Immutable
@@ -878,10 +814,9 @@ class LibraryViewModel(
         val isLoading: Boolean = true,
         val searchQuery: String? = null,
         val selection: Set</* Manga */ Long> = setOf(),
-        val hasActiveFilters: Boolean = false,
+        val filteredCategoryIds: Set</* Category */ Long> = emptySet(),
         val showCategoryTabs: Boolean = false,
         val showMangaCount: Boolean = false,
-        val showMangaContinueButton: Boolean = false,
         val dialog: Dialog? = null,
         val libraryData: LibraryData = LibraryData(),
         private val activeCategoryIndex: Int = 0,
@@ -895,6 +830,8 @@ class LibraryViewModel(
         )
 
         val activeCategory: Category? = displayedCategories.getOrNull(coercedActiveCategoryIndex)
+
+        val hasActiveFilters: Boolean = activeCategory?.id in filteredCategoryIds
 
         val isLibraryEmpty = libraryData.favorites.isEmpty()
 

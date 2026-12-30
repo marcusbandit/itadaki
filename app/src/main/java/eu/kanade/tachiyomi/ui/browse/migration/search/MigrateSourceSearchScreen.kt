@@ -12,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
@@ -22,6 +21,8 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceViewModel
 import eu.kanade.tachiyomi.ui.browse.source.browse.SourceFilterDialog
 import eu.kanade.tachiyomi.ui.home.TabEvent
+import mihon.bandit.library.currentLibraryForm
+import mihon.bandit.library.isSideways
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.MigrationListRoute
@@ -99,10 +100,13 @@ fun MigrateSourceSearchScreen(
                 navigator.popTo { screen -> screen is MigrationListRoute }
             }
         }
+        val form = currentLibraryForm()
+        val isSideways = isSideways(form)
+        val columns = remember(form, isSideways) { viewModel.getColumnsPreference(form, isSideways) }
         BrowseSourceContent(
             source = source,
             mangaList = viewModel.mangaPagerFlowFlow.collectAsLazyPagingItems(),
-            columns = viewModel.getColumnsPreference(LocalConfiguration.current.orientation),
+            columns = columns,
             displayMode = viewModel.displayMode,
             snackbarHostState = snackbarHostState,
             contentPadding = paddingValues,

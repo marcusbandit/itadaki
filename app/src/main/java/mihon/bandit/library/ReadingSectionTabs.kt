@@ -96,6 +96,9 @@ internal fun ReadingSectionTabs(
     }
 }
 
+/** The tabs in one row, which a chip's touch target fills. */
+internal val SectionTabsHeight = 48.dp
+
 private val InlineSubsectionsWidth = 640.dp
 private val StripPadding = 16.dp
 private val ChipSpacing = 8.dp

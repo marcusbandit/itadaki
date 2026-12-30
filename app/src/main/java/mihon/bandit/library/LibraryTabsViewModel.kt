@@ -30,6 +30,7 @@ class LibraryTabsViewModel(
     private val getCategories: GetCategories,
     hiddenManga: HiddenManga,
     private val layoutStore: LibraryLayoutStore,
+    private val settingsStore: LibrarySettingsStore,
     private val readingSections: ReadingSections,
     private val reorderCategory: ReorderCategory,
 ) : ViewModel() {
@@ -77,6 +78,7 @@ class LibraryTabsViewModel(
 
     fun onRename(category: Category, name: String) {
         layoutStore.update { it.rename(category, name) }
+        settingsStore.rename(category, name)
     }
 
     /**
