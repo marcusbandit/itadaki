@@ -1,0 +1,14 @@
+-- What was read of each series, by its title, as a series moved to another source leaves its history with the old
+-- entry. A chapter that was opened but isn't read doesn't count, and the dates from :before on are left to the reading
+-- log, which knows a quick look at a chapter from reading it.
+seriesReads:
+SELECT
+    lower(M.remote_title) AS title,
+    count(DISTINCT coalesce(C.remote_number, 'id ' || C.id)) AS chapters,
+    CAST(max(CASE WHEN H.read_at < :before THEN H.read_at ELSE 0 END) AS INTEGER) AS last_read
+FROM history H
+JOIN chapter C ON C.id = H.chapter_id
+JOIN manga M ON M.id = H.manga_id
+WHERE H.read_at > 0
+AND C.user_read = 1
+GROUP BY lower(M.remote_title);

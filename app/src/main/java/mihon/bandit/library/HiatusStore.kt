@@ -65,6 +65,8 @@ class HiatusStore(
 
     fun getPeriods(): Map</* Key */ String, List<HiatusPeriod>> = periods.get()
 
+    fun periodChanges(): Flow<Map</* Key */ String, List<HiatusPeriod>>> = periods.changes()
+
     fun changes(): Flow<Map</* Key */ String, HiatusRecord>> = preference.changes().onStart { moveLegacyRecords() }
 
     /** Replaces the records with [transform] of the current ones, one caller at a time so no change is lost. */

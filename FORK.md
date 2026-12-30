@@ -66,6 +66,10 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
 - The library's search answers every letter at once, and the covers move straight to their new places. Search globally
   comes after the results. An empty search in the library, History or Browse ends when you tap elsewhere, close the
   keyboard or leave the tab.
+- The library's own sort, Up next, starts with the series you read last, unless you're caught up on it. The others you
+  have chapters left of follow by how much of them you've read, how few are left and how long you've left them alone.
+  Waiting for a chapter or a hiatus doesn't count as leaving it alone. Seeing less than a quarter of a chapter doesn't
+  count as reading.
 - Updates come in one card per day, with a series' new chapters in one row. The arrow lists them one by one. What you've
   read folds into one row at the end of its day, unless a filter is on. History has the same cards.
 - On phones the tab bar floats over the page, as wide as the screen, and taps that just miss it do nothing.

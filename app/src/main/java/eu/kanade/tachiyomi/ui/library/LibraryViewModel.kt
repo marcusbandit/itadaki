@@ -45,8 +45,9 @@ import kotlinx.coroutines.withContext
 import mihon.bandit.chapter.chapterFilter
 import mihon.bandit.chapter.pickedChapters
 import mihon.bandit.library.ReadingSections
+import mihon.bandit.library.UpNext
 import mihon.bandit.library.UpNextDefault
-import mihon.bandit.library.upNextDate
+import mihon.bandit.library.UpNextHistory
 import mihon.core.common.utils.mutate
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.library.model.search.QueryNode
@@ -103,6 +104,7 @@ class LibraryViewModel(
     private val trackerManager: TrackerManager,
     private val readingSections: ReadingSections,
     private val upNextDefault: UpNextDefault,
+    private val upNextHistory: UpNextHistory,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -177,7 +179,8 @@ class LibraryViewModel(
         )
     }
         .distinctUntilChanged()
-        .combine(readingSections.subscribe()) { data, sectionInputs ->
+        .combine(readingSections.subscribe(), ::Pair)
+        .combine(upNextHistory.subscribe()) { (data, sectionInputs), upNext ->
             val sections = readingSections.group(data.favorites, sectionInputs, data.categories)
             val ownCategories = readingSections.withoutSectionCategories(data.categories)
             val (hiddenFavorites, shownFavorites) = data.favorites.partition { it.id in sectionInputs.hiddenIds }
@@ -195,6 +198,7 @@ class LibraryViewModel(
                     trackMap = data.tracksMap,
                     loggedInTrackerIds = data.loggedInTrackerIds,
                     setAsideIds = readingSections.setAsideIds(sections),
+                    upNext = upNext,
                 ),
                 startPage = sectionInputs.layout.startPage(groupedFavorites.keys),
             )
@@ -352,6 +356,7 @@ class LibraryViewModel(
         trackMap: Map<Long, List<Track>>,
         loggedInTrackerIds: Set<Long>,
         setAsideIds: Set</* Manga */ Long>,
+        upNext: UpNext,
     ): Map<Category, List</* LibraryItem */ Long>> {
         // The collator already ignores case, and lowercasing on every comparison is slow on large libraries
         val sortAlphabetically: (LibraryItem, LibraryItem) -> Int = { manga1, manga2 ->
@@ -372,9 +377,7 @@ class LibraryViewModel(
             }
         }
 
-        val upNextDates by lazy {
-            favoritesById.mapValues { (id, item) -> item.libraryManga.upNextDate(isSetAside = id in setAsideIds) }
-        }
+        val upNextRanks by lazy { upNext.ranks(favoritesById.values.map { it.libraryManga }, setAsideIds) }
 
         fun LibrarySort.comparator(): Comparator<LibraryItem> = Comparator { manga1, manga2 ->
             when (this.type) {
@@ -412,7 +415,7 @@ class LibraryViewModel(
                     item1Score.compareTo(item2Score)
                 }
                 LibrarySort.Type.UpNext -> {
-                    compareValues(upNextDates[manga1.id], upNextDates[manga2.id])
+                    compareValues(upNextRanks[manga1.id], upNextRanks[manga2.id])
                 }
                 LibrarySort.Type.Random -> {
                     error("Why Are We Still Here? Just To Suffer?")

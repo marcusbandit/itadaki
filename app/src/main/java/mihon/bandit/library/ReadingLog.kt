@@ -5,6 +5,11 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -37,7 +42,12 @@ data class Sitting(
     val durationMillis: Long,
     val isRead: Boolean,
     val pages: PageSpan? = null,
-)
+) {
+    /** Whether enough of the chapter was seen to call it reading, rather than opening it to look something up. */
+    val isReading: Boolean get() = pages != null && pages.count >= pages.total * READING_SHARE
+}
+
+private const val READING_SHARE = 0.25
 
 /**
  * Every [Sitting], where history only keeps the last one of each chapter. What the reader deletes from history goes
@@ -57,9 +67,17 @@ class ReadingLog(
 
     private val mutex = Mutex()
 
-    suspend fun add(sitting: Sitting) = access { file.appendText(encode(sitting)) }
+    /** What the file holds, or null until it has been read. */
+    private val sittings = MutableStateFlow<List<Sitting>?>(null)
 
-    suspend fun getAll(): List<Sitting> = mutex.withLock { withContext(Dispatchers.IO) { read() } }
+    suspend fun add(sitting: Sitting) = access { current ->
+        file.appendText(encode(sitting))
+        current + sitting
+    }
+
+    suspend fun getAll(): List<Sitting> = changes().first()
+
+    fun changes(): Flow<List<Sitting>> = sittings.onStart { access { it } }.filterNotNull()
 
     suspend fun remove(mangaId: Long) {
         val series = getManga.await(mangaId)?.let(::seriesKey) ?: return
@@ -81,22 +99,27 @@ class ReadingLog(
         rewrite { sittings -> sittings.map { if (it.series == fromKey) it.copy(series = toKey) else it } }
     }
 
-    private suspend fun rewrite(transform: (List<Sitting>) -> List<Sitting>) = access {
-        val sittings = read()
-        val updated = transform(sittings)
-        if (updated == sittings) return@access
-        // Moved into place, so that dying halfway leaves the old file whole
-        val newFile = File(file.path + ".new")
-        newFile.writeText(updated.joinToString(separator = "", transform = ::encode))
-        Files.move(newFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    private suspend fun rewrite(transform: (List<Sitting>) -> List<Sitting>) = access { current ->
+        val updated = transform(current)
+        if (updated != current) {
+            // Moved into place, so that dying halfway leaves the old file whole
+            val newFile = File(file.path + ".new")
+            newFile.writeText(updated.joinToString(separator = "", transform = ::encode))
+            Files.move(newFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+        updated
     }
 
-    private suspend fun access(block: () -> Unit) = mutex.withLock {
+    /** Runs [change] with the sittings so far, one caller at a time, and takes over what it returns. */
+    private suspend fun access(change: (List<Sitting>) -> List<Sitting>) = mutex.withLock {
         withContext(Dispatchers.IO) {
             try {
-                block()
+                val current = sittings.value ?: read()
+                sittings.value = current
+                sittings.value = change(current)
             } catch (e: IOException) {
                 logcat(LogPriority.ERROR, e) { "Failed to change the reading log" }
+                if (sittings.value == null) sittings.value = emptyList()
             }
         }
     }

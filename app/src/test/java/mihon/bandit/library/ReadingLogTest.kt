@@ -5,6 +5,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import mihon.bandit.reader.PageSpan
@@ -69,6 +70,25 @@ class ReadingLogTest {
         launch().add(next)
 
         launch().getAll() shouldBe listOf(first, next)
+    }
+
+    @Test
+    fun `a quick look isn't reading, but a quarter of a chapter is`() {
+        first.isReading shouldBe false
+        first.copy(pages = PageSpan(count = 3, first = 0, last = 2, total = 20)).isReading shouldBe false
+        // Going back to look something up in a chapter that was read before
+        first.copy(isRead = true, pages = PageSpan(count = 1, first = 9, last = 9, total = 20)).isReading shouldBe false
+        first.copy(pages = PageSpan(count = 5, first = 0, last = 4, total = 20)).isReading shouldBe true
+    }
+
+    @Test
+    fun `whoever follows the log sees a sitting once it's added`() = runTest {
+        val log = launch()
+        log.changes().first() shouldBe emptyList()
+
+        log.add(first)
+
+        log.changes().first() shouldBe listOf(first)
     }
 
     private suspend fun fill() = launch().run { listOf(first, again, next, other).forEach { add(it) } }
