@@ -1,11 +1,12 @@
 package mihon.bandit.library
 
 import dev.zacsweers.metro.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
+import mihon.bandit.history.ChapterRead
 import mihon.bandit.history.SeriesReads
 import mihon.bandit.history.SeriesReadsRepository
 import mihon.bandit.history.SeriesReadsRepository.Companion.titleKey
@@ -33,21 +34,15 @@ class UpNextHistory(
 ) {
 
     fun subscribe(): Flow<UpNext> {
-        val sittings = readingLog.changes()
-        // History takes a quick look at a read chapter for reading it, so it's only asked about the time before the log
-        val reads = sittings
-            .map { all -> all.minOfOrNull { it.endedAtMillis } ?: Long.MAX_VALUE }
-            .distinctUntilChanged()
-            .flatMapLatest { seriesReadsRepository.subscribe(before = Instant.fromEpochMilliseconds(it)) }
         return combine(
-            reads,
-            sittings,
+            seriesReadsRepository.subscribe(),
+            readingLog.changes(),
             hiatusStore.changes(),
             hiatusStore.periodChanges(),
-        ) { readsByTitle, allSittings, hiatusRecords, hiatusPeriods ->
+        ) { chapterReads, sittings, hiatusRecords, hiatusPeriods ->
             UpNext(
-                readsByTitle = readsByTitle,
-                lastSittings = allSittings
+                readsByTitle = readsByTitle(chapterReads, sittings),
+                lastSittings = sittings
                     .filter { it.isReading }
                     .groupBy({ it.series }, { it.endedAtMillis })
                     .mapValues { (_, endings) -> Instant.fromEpochMilliseconds(endings.max()) },
@@ -56,6 +51,29 @@ class UpNextHistory(
             )
         }
             .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+    }
+}
+
+/**
+ * Sums up [chapterReads] by series. History takes a quick look at a chapter for reading it, so its date only counts
+ * when none of the [sittings] tell more, as from before there was a log or from a restored backup.
+ */
+internal fun readsByTitle(
+    chapterReads: List<ChapterRead>,
+    sittings: List<Sitting>,
+): Map</* titleKey */ String, SeriesReads> {
+    val lastSittings = HashMap<Pair</* seriesKey */ String, /* Chapter url */ String>, Long>()
+    sittings.forEach { lastSittings.merge(it.historySeries to it.chapter, it.endedAtMillis, ::maxOf) }
+    return chapterReads.groupBy { it.title }.mapValues { (_, reads) ->
+        val datedReads = reads.filter { read ->
+            val lastSitting = lastSittings[seriesKey(read.sourceId, read.seriesUrl) to read.chapterUrl]
+            lastSitting == null || read.openedAt.toEpochMilliseconds() > lastSitting
+        }
+        SeriesReads(
+            chapters = reads.distinctBy { it.number }.size.toLong(),
+            lastReadAt = datedReads.maxOfOrNull { it.openedAt },
+        )
     }
 }
 
@@ -71,14 +89,20 @@ data class UpNext(
     private val hiatusPeriods: Map</* seriesKey */ String, List<HiatusPeriod>> = emptyMap(),
 ) {
 
-    /** The place of each series of [library] at [now], higher ones first. Those in [setAsideIds] aren't waited for. */
+    /**
+     * The place of each series of [library] at [now], higher ones first. Those in [setAsideIds] aren't waited for, and
+     * those in [hiddenIds] don't take the first place from one that shows.
+     */
     fun ranks(
         library: List<LibraryManga>,
         setAsideIds: Set</* Manga */ Long>,
+        hiddenIds: Set</* Manga */ Long> = emptySet(),
         now: Instant = Clock.System.now(),
     ): Map</* Manga */ Long, UpNextRank> {
         val lastReads = library.associate { it.id to lastRead(it) }
-        val readLast = library.maxByOrNull { lastReads[it.id] ?: Instant.DISTANT_PAST }
+        val readLast = library
+            .filterNot { it.id in hiddenIds }
+            .maxByOrNull { lastReads[it.id] ?: Instant.DISTANT_PAST }
         return library.associate { manga ->
             val lastRead = lastReads[manga.id]
             val rank = when {
@@ -113,14 +137,17 @@ data class UpNext(
         val from = maxOf(firstUnread, lastRead ?: firstUnread)
         val key = seriesKey(manga.manga)
         val past = hiatusPeriods[key].orEmpty().map { period ->
-            val began = maxOf(from, Instant.fromEpochMilliseconds(period.fromMillis))
-            Instant.fromEpochMilliseconds(period.untilMillis) - began
+            Instant.fromEpochMilliseconds(period.fromMillis) to Instant.fromEpochMilliseconds(period.untilMillis)
         }
-        val current = hiatusRecords[key]?.let { now - maxOf(from, it.since) }
-        val paused = (past + listOfNotNull(current)).fold(Duration.ZERO) { sum, pause ->
-            sum + pause.coerceAtLeast(Duration.ZERO)
+        val current = hiatusRecords[key]?.let { it.since to now }
+        var leftAlone = Duration.ZERO
+        // Up to where the time is counted. Hiatuses can overlap after a restore, so each only counts from there
+        var counted = from
+        for ((began, ended) in (past + listOfNotNull(current)).sortedBy { it.first }) {
+            leftAlone += (began - counted).coerceAtLeast(Duration.ZERO)
+            counted = maxOf(counted, ended)
         }
-        return (now - from - paused).coerceAtLeast(Duration.ZERO)
+        return leftAlone + (now - counted).coerceAtLeast(Duration.ZERO)
     }
 
     private companion object {

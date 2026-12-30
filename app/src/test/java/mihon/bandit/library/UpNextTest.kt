@@ -2,6 +2,7 @@ package mihon.bandit.library
 
 import io.kotest.matchers.shouldBe
 import mihon.bandit.chapter.UnreadArrivals
+import mihon.bandit.history.ChapterRead
 import mihon.bandit.history.SeriesReads
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.library.model.LibraryManga
@@ -91,6 +92,54 @@ class UpNextTest {
         order(sittings = mapOf(key("Backlog") to now)) shouldBe listOf("Backlog", "New chapter")
     }
 
+    @Test
+    fun `hiatuses that overlap stop the time once`() {
+        add("Read last", left = 5, read = 5, lastReadDaysAgo = 0)
+        add("Paused once", left = 5, read = 100, lastReadDaysAgo = 100, arrivedDaysAgo = 110)
+        add("Same pause twice", left = 5, read = 100, lastReadDaysAgo = 101, arrivedDaysAgo = 110)
+
+        // Without the overlap both were left for as long, but for a day
+        order(
+            records = mapOf(key("Same pause twice") to HiatusRecord(millisAgo(50))),
+            periods = mapOf(
+                key("Paused once") to listOf(HiatusPeriod(millisAgo(50), millisAgo(0))),
+                key("Same pause twice") to listOf(HiatusPeriod(millisAgo(50), millisAgo(20))),
+            ),
+        ) shouldBe listOf("Read last", "Paused once", "Same pause twice")
+    }
+
+    @Test
+    fun `a hidden series doesn't take the first place`() {
+        add("Hidden", left = 5, read = 5, lastReadDaysAgo = 0)
+        add("Backlog", left = 160, read = 10, lastReadDaysAgo = 1)
+        add("New chapter", left = 1, read = 200, lastReadDaysAgo = 8, arrivedDaysAgo = 0)
+
+        order(hidden = setOf("Hidden")).filterNot { it == "Hidden" } shouldBe listOf("Backlog", "New chapter")
+    }
+
+    @Test
+    fun `history's date gives way to a sitting with the chapter, but not to an older one`() {
+        fun read(chapter: Int, daysAgo: Int) = ChapterRead(
+            title = "salt and ember",
+            sourceId = 10,
+            seriesUrl = "/series/1",
+            chapterUrl = "/series/1/$chapter",
+            number = "$chapter",
+            openedAt = now - daysAgo.days,
+        )
+        fun sitting(chapter: Int, daysAgo: Int) =
+            Sitting("20 /new", "/series/1/$chapter", millisAgo(daysAgo), 5, isRead = true, movedFrom = "10 /series/1")
+
+        val reads = listOf(read(chapter = 1, daysAgo = 9), read(chapter = 2, daysAgo = 3))
+        val copy = read(chapter = 1, daysAgo = 12).copy(sourceId = 30)
+        fun readsWith(vararg sittings: Sitting) = readsByTitle(reads + copy, sittings.toList())["salt and ember"]
+
+        readsWith() shouldBe SeriesReads(2, now - 3.days)
+        readsWith(sitting(chapter = 2, daysAgo = 3)) shouldBe SeriesReads(2, now - 9.days)
+        // Restored from another phone, where it was read after this one's sitting
+        readsWith(sitting(chapter = 2, daysAgo = 5)) shouldBe SeriesReads(2, now - 3.days)
+    }
+
     private fun add(title: String, left: Long, read: Long, lastReadDaysAgo: Int?, arrivedDaysAgo: Int = 400) {
         val arrived = now - arrivedDaysAgo.days
         library += LibraryManga(
@@ -109,12 +158,14 @@ class UpNextTest {
 
     private fun order(
         setAside: Set<String> = emptySet(),
+        hidden: Set<String> = emptySet(),
         sittings: Map<String, Instant> = emptyMap(),
         records: Map<String, HiatusRecord> = emptyMap(),
         periods: Map<String, List<HiatusPeriod>> = emptyMap(),
     ): List<String> {
         val setAsideIds = library.filter { it.manga.title in setAside }.mapTo(HashSet()) { it.id }
-        val ranks = UpNext(reads, sittings, records, periods).ranks(library, setAsideIds, now)
+        val hiddenIds = library.filter { it.manga.title in hidden }.mapTo(HashSet()) { it.id }
+        val ranks = UpNext(reads, sittings, records, periods).ranks(library, setAsideIds, hiddenIds, now)
         return library.sortedByDescending { ranks.getValue(it.id) }.map { it.manga.title }
     }
 

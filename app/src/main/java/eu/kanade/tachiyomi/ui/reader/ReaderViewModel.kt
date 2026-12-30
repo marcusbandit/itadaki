@@ -750,10 +750,10 @@ class ReaderViewModel(
             chapterReadStartTime = null
 
             upsertHistory.await(HistoryUpdate(chapterId, endTime, sessionReadDuration))
-            manga?.let { manga ->
+            manga?.let { series ->
                 readingLog.add(
                     Sitting(
-                        series = seriesKey(manga),
+                        series = seriesKey(series),
                         chapter = readerChapter.chapter.url,
                         endedAtMillis = endTime.toEpochMilliseconds(),
                         durationMillis = sessionReadDuration,

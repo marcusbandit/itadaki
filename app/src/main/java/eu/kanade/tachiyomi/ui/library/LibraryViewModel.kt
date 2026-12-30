@@ -185,6 +185,7 @@ class LibraryViewModel(
                         trackMap = data.tracksMap,
                         loggedInTrackerIds = data.loggedInTrackerIds,
                         setAsideIds = readingSections.setAsideIds(sections),
+                        hiddenIds = sectionInputs.hiddenIds,
                         upNext = upNext,
                         orders = orders,
                     ),
@@ -364,6 +365,7 @@ class LibraryViewModel(
         trackMap: Map<Long, List<Track>>,
         loggedInTrackerIds: Set<Long>,
         setAsideIds: Set</* Manga */ Long>,
+        hiddenIds: Set</* Manga */ Long>,
         upNext: UpNext,
         orders: SectionOrders,
     ): Map<Category, List</* LibraryItem */ Long>> {
@@ -386,7 +388,9 @@ class LibraryViewModel(
             }
         }
 
-        val upNextRanks by lazy { upNext.ranks(favoritesById.values.map { it.libraryManga }, setAsideIds) }
+        val upNextRanks by lazy {
+            upNext.ranks(favoritesById.values.map { it.libraryManga }, setAsideIds, hiddenIds)
+        }
 
         fun LibrarySort.comparator(): Comparator<LibraryItem> = Comparator { manga1, manga2 ->
             when (this.type) {

@@ -29,10 +29,11 @@ import java.nio.file.StandardCopyOption
 /**
  * One time a chapter was open in the reader.
  *
- * @property series the [seriesKey] of its series.
+ * @property series the [seriesKey] of its series, as it is now.
  * @property chapter the chapter's url.
  * @property isRead whether the chapter was read to the end by then, in this sitting or before.
  * @property pages the pages seen, which tell reading from a quick look. Null when it was only left open.
+ * @property movedFrom the [seriesKey] it was read under, where history still has it, if the series moved since.
  */
 @Serializable
 data class Sitting(
@@ -42,9 +43,17 @@ data class Sitting(
     val durationMillis: Long,
     val isRead: Boolean,
     val pages: PageSpan? = null,
+    val movedFrom: String? = null,
 ) {
-    /** Whether enough of the chapter was seen to call it reading, rather than opening it to look something up. */
-    val isReading: Boolean get() = pages != null && pages.count >= pages.total * READING_SHARE
+    /** The [seriesKey] of the series that has this chapter in history. */
+    val historySeries: String get() = movedFrom ?: series
+
+    /**
+     * Whether enough of the chapter was seen to call it reading, rather than opening it to look something up. The last
+     * few pages are enough when they finish it.
+     */
+    val isReading: Boolean
+        get() = pages != null && (pages.count >= pages.total * READING_SHARE || (isRead && !pages.wasRead))
 }
 
 private const val READING_SHARE = 0.25
@@ -81,13 +90,13 @@ class ReadingLog(
 
     suspend fun remove(mangaId: Long) {
         val series = getManga.await(mangaId)?.let(::seriesKey) ?: return
-        rewrite { sittings -> sittings.filterNot { it.series == series } }
+        rewrite { sittings -> sittings.filterNot { it.historySeries == series } }
     }
 
     suspend fun remove(mangaId: Long, chapterId: Long) {
         val series = getManga.await(mangaId)?.let(::seriesKey) ?: return
         val chapter = getChapter.await(chapterId)?.url ?: return
-        rewrite { sittings -> sittings.filterNot { it.series == series && it.chapter == chapter } }
+        rewrite { sittings -> sittings.filterNot { it.historySeries == series && it.chapter == chapter } }
     }
 
     suspend fun clear() = rewrite { emptyList() }
@@ -96,7 +105,15 @@ class ReadingLog(
     suspend fun onMigrate(from: Manga, to: Manga) {
         val fromKey = seriesKey(from)
         val toKey = seriesKey(to)
-        rewrite { sittings -> sittings.map { if (it.series == fromKey) it.copy(series = toKey) else it } }
+        rewrite { sittings ->
+            sittings.map { sitting ->
+                if (sitting.series == fromKey) {
+                    sitting.copy(series = toKey, movedFrom = sitting.historySeries)
+                } else {
+                    sitting
+                }
+            }
+        }
     }
 
     private suspend fun rewrite(transform: (List<Sitting>) -> List<Sitting>) = access { current ->
