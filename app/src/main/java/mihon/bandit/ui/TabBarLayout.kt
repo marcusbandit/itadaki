@@ -41,7 +41,11 @@ internal fun TabBarLayout(
     Surface(color = MaterialTheme.colorScheme.background) {
         Row {
             if (isUpright) {
-                SideTabBar(top = { sideActions.Content() }, tabs = sideTabs)
+                SideTabBar(
+                    top = { sideActions.Buttons() },
+                    middle = { sideActions.Search() },
+                    tabs = sideTabs,
+                )
             }
             val besideInsets = if (isUpright) {
                 WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Start)

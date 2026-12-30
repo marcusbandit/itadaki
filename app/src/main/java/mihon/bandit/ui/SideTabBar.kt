@@ -1,6 +1,7 @@
 package mihon.bandit.ui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,12 +30,16 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,9 +50,9 @@ private val BarWidth = 64.dp
 private val BarMargin = 10.dp
 private val BarPadding = 6.dp
 
-/** The tabs in the bottom corner, with [top] in the room above them. */
+/** The tabs in the bottom corner, with [top] in the other one and [middle] between them, under the thumb. */
 @Composable
-internal fun SideTabBar(top: @Composable () -> Unit, tabs: @Composable () -> Unit) {
+internal fun SideTabBar(top: @Composable () -> Unit, middle: @Composable () -> Unit, tabs: @Composable () -> Unit) {
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     Column(
         modifier = Modifier
@@ -57,7 +62,7 @@ internal fun SideTabBar(top: @Composable () -> Unit, tabs: @Composable () -> Uni
             .fillMaxHeight(),
         verticalArrangement = Arrangement.spacedBy(BarMargin),
     ) {
-        Box(modifier = Modifier.weight(1f)) { top() }
+        AboveTabs(top = top, middle = middle, modifier = Modifier.weight(1f))
         Surface(
             shape = RoundedCornerShape(BarWidth / 2),
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -73,6 +78,37 @@ internal fun SideTabBar(top: @Composable () -> Unit, tabs: @Composable () -> Uni
             ) {
                 tabs()
             }
+        }
+    }
+}
+
+/** Centres [middle] in the room between [top] and the tabs, where it glides when the buttons in [top] change. */
+@Composable
+private fun AboveTabs(top: @Composable () -> Unit, middle: @Composable () -> Unit, modifier: Modifier = Modifier) {
+    var measuredTopHeight by remember { mutableStateOf<Int?>(null) }
+    val topHeight = measuredTopHeight?.let { height ->
+        val animatedHeight by animateIntAsState(
+            targetValue = height,
+            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+            label = "topHeight",
+        )
+        animatedHeight
+    }
+    Layout(
+        contents = listOf(
+            { Box(modifier = Modifier.onSizeChanged { if (it.height > 0) measuredTopHeight = it.height }) { top() } },
+            middle,
+        ),
+        modifier = modifier,
+    ) { (topMeasurables, middleMeasurables), constraints ->
+        val loose = constraints.copy(minHeight = 0)
+        val topPlaceables = topMeasurables.map { it.measure(loose) }
+        val roomStart = (topHeight ?: topPlaceables.maxOfOrNull { it.height } ?: 0) + BarMargin.roundToPx()
+        val room = (constraints.maxHeight - roomStart).coerceAtLeast(SideButtonSize.roundToPx())
+        val middlePlaceables = middleMeasurables.map { it.measure(loose.copy(maxHeight = room)) }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            topPlaceables.forEach { it.placeRelative(0, 0) }
+            middlePlaceables.forEach { it.placeRelative(0, roomStart + (room - it.height) / 2) }
         }
     }
 }

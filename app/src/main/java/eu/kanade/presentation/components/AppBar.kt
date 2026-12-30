@@ -32,7 +32,6 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -60,9 +59,9 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.drop
-import mihon.bandit.ui.LocalAppBarButtonSize
 import mihon.bandit.ui.LocalAppBarTitleStyle
 import mihon.bandit.ui.LocalSideActions
+import mihon.bandit.ui.SearchPill
 import mihon.bandit.ui.appBarButtonColors
 import mihon.bandit.ui.appBarButtonSize
 import mihon.bandit.ui.leaveEmptySearch
@@ -137,8 +136,9 @@ fun AppBar(
     // Up button
     navigateUp: (() -> Unit)? = null,
     navigationIcon: ImageVector? = null,
-    // Beside the title even when the menu is elsewhere
     titleActions: @Composable RowScope.() -> Unit = {},
+    // Only shown beside the page, where the menu is then too
+    sideSearch: @Composable () -> Unit = {},
     // Menu
     actions: @Composable RowScope.() -> Unit = {},
     // Action mode
@@ -148,7 +148,7 @@ fun AppBar(
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
     val sideActions = LocalSideActions.current
-    sideActions?.Put(actions)
+    sideActions?.Put(sideSearch, actions)
 
     Column(
         modifier = modifier,
@@ -419,12 +419,6 @@ fun SearchToolbar(
         },
         navigateUp = if (searchQuery == null) navigateUp else onClickCloseSearch,
         titleActions = {
-            // Beside the title when the other buttons are beside the page
-            if (searchEnabled && searchQuery == null && hasSideActions) {
-                CompositionLocalProvider(LocalAppBarButtonSize provides TitleSearchButtonSize) {
-                    SearchButton(onClick = { onChangeSearchQuery("") })
-                }
-            }
             if (searchEnabled && !searchQuery.isNullOrEmpty()) {
                 TooltipBox(
                     positionProvider = rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
@@ -452,6 +446,14 @@ fun SearchToolbar(
                 }
             }
         },
+        sideSearch = {
+            if (searchEnabled) {
+                SearchPill(
+                    isActive = searchQuery != null,
+                    onClick = { if (searchQuery == null) onChangeSearchQuery("") else onClickCloseSearch() },
+                )
+            }
+        },
         actions = {
             key("search") {
                 if (searchEnabled && searchQuery == null && !hasSideActions) {
@@ -465,8 +467,6 @@ fun SearchToolbar(
         scrollBehavior = scrollBehavior,
     )
 }
-
-private val TitleSearchButtonSize = 48.dp
 
 @Composable
 private fun SearchButton(onClick: () -> Unit) {

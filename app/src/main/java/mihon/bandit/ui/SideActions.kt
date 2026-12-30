@@ -2,9 +2,11 @@ package mihon.bandit.ui
 
 import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -32,20 +34,26 @@ internal val SideButtonSize = 56.dp
 /** The buttons of the tab on screen, shown beside it. */
 @Stable
 class SideActions {
-    private class Bar(context: CompositionLocalContext, buttons: @Composable RowScope.() -> Unit) {
+    private class Bar(
+        context: CompositionLocalContext,
+        search: @Composable () -> Unit,
+        buttons: @Composable RowScope.() -> Unit,
+    ) {
         var context by mutableStateOf(context)
+        var search by mutableStateOf(search)
         var buttons by mutableStateOf(buttons)
     }
 
     private var shown by mutableStateOf<Bar?>(null)
 
-    /** Called by an app bar, which shows [buttons] here for as long as it's there itself. */
+    /** Called by an app bar, which shows [search] and [buttons] here for as long as it's there itself. */
     @Composable
-    fun Put(buttons: @Composable RowScope.() -> Unit) {
+    fun Put(search: @Composable () -> Unit, buttons: @Composable RowScope.() -> Unit) {
         val context = currentCompositionLocalContext
-        val bar = remember { Bar(context, buttons) }
+        val bar = remember { Bar(context, search, buttons) }
         SideEffect {
             bar.context = context
+            bar.search = search
             bar.buttons = buttons
         }
         // A tab that is still animating out is there too, but its buttons aren't
@@ -57,7 +65,28 @@ class SideActions {
     }
 
     @Composable
-    fun Content() {
+    fun Buttons() {
+        InBar { bar ->
+            // One button wide, so each gets a line, and the buttons still get the row they're written for
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                bar.buttons(this)
+            }
+        }
+    }
+
+    @Composable
+    fun Search() {
+        InBar { bar ->
+            Box(modifier = Modifier.fillMaxWidth().wrapContentWidth()) { bar.search() }
+        }
+    }
+
+    @Composable
+    private fun InBar(content: @Composable (Bar) -> Unit) {
         val bar = shown ?: return
         key(bar) {
             CompositionLocalProvider(bar.context) {
@@ -65,14 +94,7 @@ class SideActions {
                     LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
                     LocalAppBarButtonSize provides SideButtonSize,
                 ) {
-                    // One button wide, so each gets a line, and the buttons still get the row they're written for
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        bar.buttons(this)
-                    }
+                    content(bar)
                 }
             }
         }
