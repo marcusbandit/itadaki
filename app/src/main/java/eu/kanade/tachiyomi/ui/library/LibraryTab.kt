@@ -78,7 +78,7 @@ fun LibraryTab() {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val hiatusIds by viewModel.hiatusIds.collectAsStateWithLifecycle()
 
-    // Unfolded, the card is beside the toolbar and the settings beside the covers
+    // Unfolded, the card is beside the toolbar and the settings over the covers
     val isWide = LocalSideActions.current != null
     val isCardEnabled by settingsViewModel.libraryPreferences.continueReadingCard.collectAsState()
     val continueCard = continueReadingCard(
@@ -169,10 +169,10 @@ fun LibraryTab() {
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-    ) { scaffoldPadding ->
+    ) { contentPadding ->
         WithSettingsPanel(
             isOpen = isPanelOpen,
-            contentPadding = scaffoldPadding,
+            contentPadding = contentPadding,
             panel = {
                 LibrarySettingsPages(
                     onClose = viewModel::closeDialog,
@@ -181,7 +181,7 @@ fun LibraryTab() {
                     previewCover = previewCover,
                 )
             },
-        ) { contentPadding ->
+        ) {
             when {
                 isLoading -> {
                     LoadingScreen(Modifier.padding(contentPadding))
