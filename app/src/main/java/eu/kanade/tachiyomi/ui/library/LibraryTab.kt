@@ -3,15 +3,18 @@ package eu.kanade.tachiyomi.ui.library
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -97,10 +100,10 @@ fun LibraryTab() {
     val librarySettings by settingsViewModel.librarySettings.collectAsStateWithLifecycle()
     LaunchedEffect(form) { viewModel.setForm(form) }
     val hasTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty()
-    // The card and the dialog share it, so that folding the phone doesn't turn the page
-    val settingsPagerState = key(state.dialog is LibraryViewModel.Dialog.SettingsSheet) {
-        rememberPagerState { LibrarySettingsPage.entries.size }
-    }
+    // Kept here so that folding the phone, which swaps the card and the dialog, doesn't turn the page
+    val settingsPage = rememberSaveable { mutableIntStateOf(0) }
+    val areSettingsOpen = state.dialog is LibraryViewModel.Dialog.SettingsSheet
+    LaunchedEffect(areSettingsOpen) { if (!areSettingsOpen) settingsPage.intValue = 0 }
     val previewCover = state.libraryData.shownFavorites.firstOrNull()?.libraryManga?.manga?.asMangaCover()
     val toggleSettings = { if (isPanelOpen) viewModel.closeDialog() else viewModel.showSettingsDialog() }
 
@@ -193,7 +196,7 @@ fun LibraryTab() {
                         viewModel = settingsViewModel,
                         category = category,
                         form = form,
-                        pagerState = settingsPagerState,
+                        pagerState = rememberSettingsPagerState(settingsPage),
                         previewCover = previewCover,
                     )
                 }
@@ -269,7 +272,7 @@ fun LibraryTab() {
                     viewModel = settingsViewModel,
                     category = category,
                     form = form,
-                    pagerState = settingsPagerState,
+                    pagerState = rememberSettingsPagerState(settingsPage),
                     previewCover = previewCover,
                 )
             }
@@ -334,3 +337,11 @@ fun LibraryTab() {
 }
 
 data class LibrarySearchEvent(val query: String)
+
+/** Starts on [page] and keeps it up to date. The card has its own until it's gone, so closing doesn't turn the page. */
+@Composable
+private fun rememberSettingsPagerState(page: MutableIntState): PagerState {
+    val pagerState = rememberPagerState(initialPage = page.intValue) { LibrarySettingsPage.entries.size }
+    LaunchedEffect(pagerState.currentPage) { page.intValue = pagerState.currentPage }
+    return pagerState
+}

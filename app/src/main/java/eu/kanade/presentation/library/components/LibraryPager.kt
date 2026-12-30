@@ -68,7 +68,7 @@ fun LibraryPager(
 
         val displayMode = display.mode
         val columns = display.columns(isSideways)
-        val onClickContinueReading = onClickContinueReading.takeIf { display.hasReadButton }
+        val onClickReadButton = onClickContinueReading.takeIf { display.hasReadButton }
 
         val onClickManga: (LibraryManga) -> Unit = { onClickManga(category, it) }
         val onLongClickManga: (LibraryManga) -> Unit = { onLongClickManga(category, it) }
@@ -81,7 +81,7 @@ fun LibraryPager(
                     selection = selection,
                     onClick = onClickManga,
                     onLongClick = onLongClickManga,
-                    onClickContinueReading = onClickContinueReading,
+                    onClickContinueReading = onClickReadButton,
                     searchQuery = searchQuery,
                     onGlobalSearchClicked = onGlobalSearchClicked,
                 )
@@ -95,7 +95,7 @@ fun LibraryPager(
                     selection = selection,
                     onClick = onClickManga,
                     onLongClick = onLongClickManga,
-                    onClickContinueReading = onClickContinueReading,
+                    onClickContinueReading = onClickReadButton,
                     searchQuery = searchQuery,
                     onGlobalSearchClicked = onGlobalSearchClicked,
                 )
@@ -108,7 +108,7 @@ fun LibraryPager(
                     selection = selection,
                     onClick = onClickManga,
                     onLongClick = onLongClickManga,
-                    onClickContinueReading = onClickContinueReading,
+                    onClickContinueReading = onClickReadButton,
                     searchQuery = searchQuery,
                     onGlobalSearchClicked = onGlobalSearchClicked,
                 )
