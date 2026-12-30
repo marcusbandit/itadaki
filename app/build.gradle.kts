@@ -125,8 +125,10 @@ android {
     }
 
     sourceSets {
-        getByName("nightly").res.directories.add("src/debug/res")
-        getByName("benchmark").res.directories.add("src/debug/res")
+        // Every build has Itadaki's own icon, name and colour, not only the release.
+        listOf("debug", "foss", "nightly", "benchmark").forEach {
+            getByName(it).res.directories.add("src/release/res")
+        }
     }
 
     splits {
