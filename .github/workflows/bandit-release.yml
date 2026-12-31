@@ -131,7 +131,7 @@ jobs:
           done
 
           {
-            echo "Coming from Mihon Bandit? Itadaki installs as a new app, so [move your library over](https://github.com/$GITHUB_REPOSITORY/blob/main/FORK.md#moving-from-mihon-bandit) with a backup."
+            echo "Coming from Mihon? Itadaki installs as a new app, so [move your library over](https://github.com/$GITHUB_REPOSITORY/blob/main/FORK.md#moving-from-mihon) with a backup."
             echo
             echo "### Changes"
             echo
